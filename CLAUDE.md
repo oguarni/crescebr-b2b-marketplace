@@ -176,10 +176,12 @@ All backend endpoints are served under `API_PREFIX` (default: `/api/v1`).
 
 | File                               | Domain        | Purpose                                        |
 | ---------------------------------- | ------------- | ---------------------------------------------- |
-| `backend/CLAUDE.md`                | Backend core  | Tech stack, refactoring tasks, code patterns   |
-| `frontend/CLAUDE.md`               | Frontend core | Tech stack, hooks extraction, UI patterns      |
+| `backend/CLAUDE.md`                | Backend core  | Tech stack, code patterns, refactoring status  |
+| `frontend/CLAUDE.md`               | Frontend core | Tech stack, hooks, UI patterns, refactoring status |
 | `backend/src/middleware/CLAUDE.md` | Security      | RBAC, auth, rate limiting, validation rules    |
 | `backend/src/__tests__/CLAUDE.md`  | Testing       | Coverage data, test patterns, priority targets |
+| `shared/CLAUDE.md`                 | Shared types  | Cross-project TypeScript types (`@shared/types`) |
+| `.github/CLAUDE.md`                | CI/CD         | GitHub Actions pipeline and infrastructure     |
 
 ## Custom Commands
 
@@ -201,7 +203,7 @@ All backend endpoints are served under `API_PREFIX` (default: `/api/v1`).
 
 ## Refactoring Status
 
-See individual CLAUDE.md files in `backend/` and `frontend/` for detailed refactoring tasks.
+See `backend/CLAUDE.md` and `frontend/CLAUDE.md` for the refactoring status and the decisions still in force; the closed task history is in `docs/refactoring/`.
 
 ### Priority Order
 
