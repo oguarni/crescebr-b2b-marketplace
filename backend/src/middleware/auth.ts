@@ -75,6 +75,22 @@ export const isApprovedSupplier = async (
   }
 };
 
+/**
+ * For actions an administrator may take on any supplier's behalf: lets an
+ * administrator through and holds a supplier to `isApprovedSupplier`.
+ */
+export const isAdminOrApprovedSupplier = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  if (req.user?.role === 'admin') {
+    next();
+    return;
+  }
+  await isApprovedSupplier(req, res, next);
+};
+
 export const isResourceOwner = (resourceUserIdField: string = 'companyId') => {
   return (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
     if (!req.user) {

@@ -115,7 +115,7 @@ class ProductsService {
     return response.data;
   }
 
-  // Admin methods
+  // Changing the catalog
   async createProduct(
     productData: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>
   ): Promise<Product> {

@@ -245,11 +245,13 @@ After completing any refactoring task:
   bundle, not against any server. Do not re-add a `DEV` guard — it would lock visitors out of the
   public demo without protecting anything.
 - Supplier RBAC: suppliers blocked from quotations (they hit the admin-only `GET /quotations/admin/all`, and the Supplier Dashboard failed with "Access denied"). Added supplier-scoped `GET /quotations/supplier` (server-side filtered to the supplier's products), made `PUT /quotations/supplier/:id` ownership-checked, scoped `getById` for suppliers, fixed the dashboard's broken detail/order navigation, and added the `supplier/quotations/:id` route — fixed (2026-05-29)
-
 - Cart and checkout: removed on 2026-12-30. Nothing could add items to the cart, and buying already goes through quotation → order. `/cart` and `/checkout` redirect to `/quotation-request`, and the CSP no longer allows `viacep.com.br`.
 
 ### Open
 1. **Architecture (intentional)**: Services use direct Sequelize model access — this is the accepted pattern (KISS/YAGNI). `quotation.service.ts` uses repositories as an example, not a mandate. The unused `order.repository.ts` was deleted on 2026-04-02 (`07f40e6`).
+2. **Product gaps on the real API (found 2026-12-30)**: the hosted demo is not affected, since it answers its own requests. Fix these before hosting the backend again.
+   - `productsService.create` and `update` do not store `leadTime`, `availability` or `tierPricing`, although the supplier form sends them and reports success.
+   - Deleting a product cascades to `quotation_items` and erases it from existing quotations. `DELETE /products/:id` therefore stays admin-only, and the delete button on the supplier's own products page gets a 403.
 
 ## Hosted demo runs without a backend (2026-08-20)
 

@@ -14,7 +14,12 @@ import {
 } from '../controllers/productsController';
 import { productValidation, productIdValidation } from '../validators/product.validators';
 import { handleValidationErrors } from '../middleware/handleValidationErrors';
-import { authenticateJWT, canModifyProduct, isApprovedSupplier } from '../middleware/auth';
+import {
+  authenticateJWT,
+  canModifyProduct,
+  isAdminOrApprovedSupplier,
+  isApprovedSupplier,
+} from '../middleware/auth';
 import { requireRole } from '../middleware/rbac';
 import { searchRateLimit, generalRateLimit, uploadRateLimit } from '../middleware/rateLimiting';
 
@@ -63,11 +68,12 @@ router.post(
   handleValidationErrors,
   createProduct
 );
+// A supplier edits their own products; an administrator edits any.
 router.put(
   '/:id',
   authenticateJWT,
-  requireRole('supplier'),
-  isApprovedSupplier,
+  requireRole('supplier', 'admin'),
+  isAdminOrApprovedSupplier,
   productIdValidation,
   handleValidationErrors,
   canModifyProduct,

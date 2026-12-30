@@ -252,7 +252,7 @@ const listSpecifications = (): DemoResponse => {
 };
 
 const createProduct = (req: DemoRequest): DemoResponse => {
-  const actor = requireRole(req, 'admin', 'supplier');
+  const actor = requireRole(req, 'supplier');
   const state = getState();
   const body = req.body as Partial<Product>;
 
@@ -260,7 +260,7 @@ const createProduct = (req: DemoRequest): DemoResponse => {
     ...(body as Product),
     id: state.nextProductId++,
     // A supplier can only publish under their own identity.
-    supplierId: actor.role === 'supplier' ? actor.id : Number(body.supplierId ?? actor.id),
+    supplierId: actor.id,
     tierPricing: body.tierPricing ?? [],
     specifications: body.specifications ?? {},
     createdAt: new Date(),

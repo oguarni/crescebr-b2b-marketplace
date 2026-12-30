@@ -125,7 +125,6 @@ export const en: typeof pt = {
   },
   adminProducts: {
     title: 'Manage Products',
-    create: 'New Product',
     editTitle: 'Edit Product',
     empty: 'No products registered',
     productName: 'Product Name',
@@ -148,7 +147,6 @@ export const en: typeof pt = {
     descriptionLabel: 'Description',
     priceLabel: 'Price',
     toast: {
-      created: 'Product created successfully!',
       updated: 'Product updated successfully!',
       saveError: 'Failed to save product',
       deleteError: 'Failed to delete product',

@@ -29,6 +29,7 @@ middleware/
 **Resource Ownership** (hit DB to verify):
 
 - `isResourceOwner(field)` - Generic ownership check
+- `isAdminOrApprovedSupplier` - Admin passes; a supplier must be approved (checked in the database)
 - `canModifyProduct` - Supplier can only modify own products, admin can modify any
 - `canAccessOrder` - Customer sees own orders, supplier sees orders with their products, admin sees all
 
