@@ -35,9 +35,16 @@ test('an admin changes the tax rate and the next buyer quote uses it', async ({
     const tax = page.locator('#settings-taxRatePercent');
     await expect(tax).toHaveValue(String(Math.round(original.data.settings.taxRate * 10000) / 100));
     await tax.fill('7');
+    // The button is also disabled while the save is in flight, so only the API's
+    // answer proves that the row was written.
+    const saved = page.waitForResponse(
+      response =>
+        response.url().endsWith('/admin/settings') && response.request().method() === 'PUT'
+    );
     await page.locator('#settings-save').click();
-    // Saved: the form matches the stored row again, so there is nothing to save.
-    await expect(page.locator('#settings-save')).toBeDisabled({ timeout: 15_000 });
+    expect((await saved).status()).toBe(200);
+    // The form matches the stored row again, so there is nothing to save.
+    await expect(page.locator('#settings-save')).toBeDisabled();
 
     const stored = await read();
     expect(stored.data.settings.taxRate).toBe(0.07);
