@@ -11,7 +11,6 @@ vi.mock('../../services/productsService', () => ({
   productsService: {
     getAllProducts: vi.fn(),
     getCategories: vi.fn(),
-    createProduct: vi.fn(),
     updateProduct: vi.fn(),
     deleteProduct: vi.fn(),
   },
@@ -101,11 +100,11 @@ describe('AdminProductsPage', () => {
   });
 
   describe('Product List Display', () => {
-    it('should render the page title and new product button', async () => {
+    it('should render the page title and leave creating products to suppliers', async () => {
       await renderAdminProductsPage();
 
       expect(screen.getByText('Gerenciar Produtos')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /novo produto/i })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /novo produto/i })).not.toBeInTheDocument();
       expect(
         screen.getByText('Gerencie o catálogo de produtos do marketplace')
       ).toBeInTheDocument();
@@ -187,102 +186,7 @@ describe('AdminProductsPage', () => {
     });
   });
 
-  describe('Product Creation', () => {
-    it('should open create product dialog when clicking new product button', async () => {
-      const user = userEvent.setup();
-      await renderAdminProductsPage();
-
-      await waitFor(() => {
-        expect(screen.getByText('Industrial Pump')).toBeInTheDocument();
-      });
-
-      const newProductButton = screen.getByRole('button', { name: /novo produto/i });
-      await user.click(newProductButton);
-
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
-      expect(screen.getByRole('heading', { name: /novo produto/i })).toBeInTheDocument();
-      expect(screen.getByLabelText(/nome do produto/i)).toBeInTheDocument();
-      expect(screen.getByLabelText(/descrição/i)).toBeInTheDocument();
-      expect(screen.getByLabelText(/preço/i)).toBeInTheDocument();
-      // Check category select exists by looking for the combobox role
-      expect(screen.getByRole('combobox')).toBeInTheDocument();
-      expect(screen.getByLabelText(/url da imagem/i)).toBeInTheDocument();
-    });
-
-    it('should create product successfully', async () => {
-      await renderAdminProductsPage();
-
-      await waitFor(() => {
-        expect(screen.getByText('Industrial Pump')).toBeInTheDocument();
-      });
-
-      const newProductButton = screen.getByRole('button', { name: /novo produto/i });
-      fireEvent.click(newProductButton);
-
-      await waitFor(() => {
-        expect(screen.getByRole('dialog')).toBeInTheDocument();
-      });
-
-      // Use fireEvent.change for faster form filling (avoids per-keystroke delays)
-      fireEvent.change(screen.getByLabelText(/nome do produto/i), {
-        target: { value: 'New Test Product' },
-      });
-      fireEvent.change(screen.getByLabelText(/descrição/i), {
-        target: { value: 'Test product description' },
-      });
-      fireEvent.change(screen.getByLabelText(/preço/i), { target: { value: '100.50' } });
-      fireEvent.change(screen.getByLabelText(/url da imagem/i), {
-        target: { value: 'https://example.com/test.jpg' },
-      });
-
-      // Select category using MUI Select pattern
-      const categorySelect = screen.getByRole('combobox');
-      fireEvent.mouseDown(categorySelect);
-      await waitFor(() => {
-        expect(screen.getByRole('listbox')).toBeInTheDocument();
-      });
-      const option = screen.getByRole('option', { name: 'Industrial Equipment' });
-      fireEvent.click(option);
-
-      // Submit form
-      vi.mocked(productsService.createProduct).mockResolvedValue({
-        id: 3,
-        name: 'New Test Product',
-        description: 'Test product description',
-        price: 100.5,
-        imageUrl: 'https://example.com/test.jpg',
-        category: 'Industrial Equipment',
-        supplierId: 1,
-        unitPrice: 100.5,
-        minimumOrderQuantity: 1,
-        leadTime: 7,
-        availability: 'in_stock' as const,
-        specifications: {},
-        tierPricing: [],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
-
-      const saveButton = screen.getByRole('button', { name: /salvar/i });
-      fireEvent.click(saveButton);
-
-      await waitFor(() => {
-        expect(productsService.createProduct).toHaveBeenCalledWith(
-          expect.objectContaining({
-            name: 'New Test Product',
-            description: 'Test product description',
-            price: 100.5,
-            imageUrl: 'https://example.com/test.jpg',
-            category: 'Industrial Equipment',
-          })
-        );
-      });
-
-      await waitFor(() => {
-        expect(toast.success).toHaveBeenCalledWith('Produto criado com sucesso!');
-      });
-    }, 10000);
-
+  describe('Form Validation', () => {
     it('should show validation error for incomplete form', async () => {
       const user = userEvent.setup();
       await renderAdminProductsPage();
@@ -292,10 +196,10 @@ describe('AdminProductsPage', () => {
       });
 
       // Open dialog
-      const newProductButton = screen.getByRole('button', { name: /novo produto/i });
-      await user.click(newProductButton);
+      const editButton = screen.getAllByTitle('Editar')[0];
+      await user.click(editButton);
 
-      // Try to submit without filling required fields
+      fireEvent.change(screen.getByLabelText(/nome do produto/i), { target: { value: '' } });
       const saveButton = screen.getByRole('button', { name: /salvar/i });
       await user.click(saveButton);
 
@@ -310,8 +214,8 @@ describe('AdminProductsPage', () => {
         expect(screen.getByText('Industrial Pump')).toBeInTheDocument();
       });
 
-      const newProductButton = screen.getByRole('button', { name: /novo produto/i });
-      await user.click(newProductButton);
+      const editButton = screen.getAllByTitle('Editar')[0];
+      await user.click(editButton);
 
       // Use fireEvent.change for speed
       fireEvent.change(screen.getByLabelText(/nome do produto/i), {
@@ -474,8 +378,8 @@ describe('AdminProductsPage', () => {
       });
 
       // Open dialog
-      const newProductButton = screen.getByRole('button', { name: /novo produto/i });
-      await user.click(newProductButton);
+      const editButton = screen.getAllByTitle('Editar')[0];
+      await user.click(editButton);
 
       expect(screen.getByRole('dialog')).toBeInTheDocument();
 
@@ -489,7 +393,7 @@ describe('AdminProductsPage', () => {
       });
     });
 
-    it('should reset form when closing dialog', async () => {
+    it('should discard unsaved edits when closing dialog', async () => {
       const user = userEvent.setup();
       await renderAdminProductsPage();
 
@@ -498,8 +402,8 @@ describe('AdminProductsPage', () => {
       });
 
       // Open dialog and fill some fields using fireEvent for speed
-      const newProductButton = screen.getByRole('button', { name: /novo produto/i });
-      await user.click(newProductButton);
+      const editButton = screen.getAllByTitle('Editar')[0];
+      await user.click(editButton);
 
       fireEvent.change(screen.getByLabelText(/nome do produto/i), {
         target: { value: 'Test Product' },
@@ -514,11 +418,10 @@ describe('AdminProductsPage', () => {
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       });
 
-      await user.click(newProductButton);
+      await user.click(editButton);
 
-      // Check that fields are empty
       await waitFor(() => {
-        expect(screen.getByLabelText(/nome do produto/i)).toHaveValue('');
+        expect(screen.getByLabelText(/nome do produto/i)).toHaveValue('Industrial Pump');
       });
     });
 
@@ -531,8 +434,8 @@ describe('AdminProductsPage', () => {
       });
 
       // Open dialog
-      const newProductButton = screen.getByRole('button', { name: /novo produto/i });
-      await user.click(newProductButton);
+      const editButton = screen.getAllByTitle('Editar')[0];
+      await user.click(editButton);
 
       // Enter image URL using fireEvent for speed (avoids per-keystroke delays)
       const imageUrlField = screen.getByLabelText(/url da imagem/i);
@@ -567,8 +470,8 @@ describe('AdminProductsPage', () => {
       });
     });
 
-    it('should handle create product error gracefully', async () => {
-      vi.mocked(productsService.createProduct).mockRejectedValue(new Error('Server error'));
+    it('should handle save error gracefully', async () => {
+      vi.mocked(productsService.updateProduct).mockRejectedValue(new Error('Server error'));
 
       await renderAdminProductsPage();
 
@@ -576,7 +479,7 @@ describe('AdminProductsPage', () => {
         expect(screen.getByText('Industrial Pump')).toBeInTheDocument();
       });
 
-      fireEvent.click(screen.getByRole('button', { name: /novo produto/i }));
+      fireEvent.click(screen.getAllByTitle('Editar')[0]);
 
       await waitFor(() => {
         expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -631,7 +534,7 @@ describe('AdminProductsPage', () => {
       vi.mocked(productsService.getCategories).mockResolvedValue([name]);
       const user = userEvent.setup();
       await renderAdminProductsPage();
-      await user.click(await screen.findByRole('button', { name: /novo produto/i }));
+      await user.click((await screen.findAllByTitle('Editar'))[0]);
       await user.click(screen.getByRole('combobox'));
       await user.click(await screen.findByRole('option', { name }));
 
@@ -648,8 +551,8 @@ describe('AdminProductsPage', () => {
       });
 
       // Open dialog
-      const newProductButton = screen.getByRole('button', { name: /novo produto/i });
-      await user.click(newProductButton);
+      const editButton = screen.getAllByTitle('Editar')[0];
+      await user.click(editButton);
 
       // Select "Nova Categoria" - click on the select component
       // Check if dropdown is already open, if not click to open it
@@ -678,7 +581,8 @@ describe('AdminProductsPage', () => {
       });
       await user.click(screen.getByRole('button', { name: 'Salvar' }));
       await waitFor(() =>
-        expect(productsService.createProduct).toHaveBeenCalledWith(
+        expect(productsService.updateProduct).toHaveBeenCalledWith(
+          1,
           expect.objectContaining({ name: 'Tubo', category: 'Tubos' })
         )
       );

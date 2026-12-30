@@ -27,7 +27,7 @@ import {
   Select,
   MenuItem,
 } from '@mui/material';
-import { Add, Edit, Delete, Save, Cancel } from '@mui/icons-material';
+import { Edit, Delete, Save, Cancel } from '@mui/icons-material';
 import { Product } from '@shared/types';
 import { productsService } from '../services/productsService';
 import toast from 'react-hot-toast';
@@ -50,6 +50,11 @@ interface ProductFormData {
 const NEW_CATEGORY = 'new';
 const STORED_CATEGORY = 'stored:';
 
+/**
+ * Every product of the marketplace, for an administrator to correct or remove.
+ * Creating one is left to suppliers: a product needs an owner who answers its
+ * quotations.
+ */
 const AdminProductsPage: React.FC = () => {
   const t = useT();
   const [products, setProducts] = useState<Product[]>([]);
@@ -113,20 +118,16 @@ const AdminProductsPage: React.FC = () => {
     setAddingCategory(false);
   };
 
-  const handleOpenDialog = (product?: Product) => {
-    if (product) {
-      setEditingProduct(product);
-      setAddingCategory(false);
-      setFormData({
-        name: product.name,
-        description: product.description,
-        price: product.price.toString(),
-        imageUrl: product.imageUrl,
-        category: product.category,
-      });
-    } else {
-      resetForm();
-    }
+  const handleEdit = (product: Product) => {
+    setEditingProduct(product);
+    setAddingCategory(false);
+    setFormData({
+      name: product.name,
+      description: product.description,
+      price: product.price.toString(),
+      imageUrl: product.imageUrl,
+      category: product.category,
+    });
     setDialogOpen(true);
   };
 
@@ -136,6 +137,8 @@ const AdminProductsPage: React.FC = () => {
   };
 
   const handleFormSubmit = async () => {
+    if (!editingProduct) return;
+
     if (
       !formData.name ||
       !formData.description ||
@@ -155,30 +158,14 @@ const AdminProductsPage: React.FC = () => {
 
     setFormLoading(true);
     try {
-      const productData = {
+      await productsService.updateProduct(editingProduct.id, {
         name: formData.name,
         description: formData.description,
         price,
         imageUrl: formData.imageUrl,
         category: formData.category,
-      };
-
-      if (editingProduct) {
-        await productsService.updateProduct(editingProduct.id, productData);
-        toast.success(t('adminProducts.toast.updated'));
-      } else {
-        await productsService.createProduct({
-          ...productData,
-          supplierId: 0,
-          unitPrice: price,
-          minimumOrderQuantity: 1,
-          leadTime: 7,
-          availability: 'in_stock',
-          specifications: {},
-          tierPricing: [],
-        });
-        toast.success(t('adminProducts.toast.created'));
-      }
+      });
+      toast.success(t('adminProducts.toast.updated'));
 
       handleCloseDialog();
       loadProducts();
@@ -211,14 +198,9 @@ const AdminProductsPage: React.FC = () => {
   return (
     <Container maxWidth='lg'>
       <Box sx={{ mb: 4 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-          <Typography variant='h4' component='h1'>
-            {t('adminProducts.title')}
-          </Typography>
-          <Button variant='contained' startIcon={<Add />} onClick={() => handleOpenDialog()}>
-            {t('adminProducts.create')}
-          </Button>
-        </Box>
+        <Typography variant='h4' component='h1' gutterBottom>
+          {t('adminProducts.title')}
+        </Typography>
         <Typography variant='body1' color='text.secondary'>
           {t('adminProducts.subtitle')}
         </Typography>
@@ -283,7 +265,7 @@ const AdminProductsPage: React.FC = () => {
                         <Box sx={{ display: 'flex', gap: 1 }}>
                           <IconButton
                             size='small'
-                            onClick={() => handleOpenDialog(product)}
+                            onClick={() => handleEdit(product)}
                             title={t('adminProducts.edit')}
                             aria-label={t('adminProducts.editAria', { name: product.name })}
                           >
@@ -319,9 +301,7 @@ const AdminProductsPage: React.FC = () => {
 
       {/* Product Form Dialog */}
       <Dialog open={dialogOpen} onClose={handleCloseDialog} maxWidth='md' fullWidth>
-        <DialogTitle>
-          {editingProduct ? t('adminProducts.editTitle') : t('adminProducts.create')}
-        </DialogTitle>
+        <DialogTitle>{t('adminProducts.editTitle')}</DialogTitle>
         <DialogContent>
           <Grid container spacing={2} sx={{ mt: 1 }}>
             <Grid size={{ xs: 12 }}>

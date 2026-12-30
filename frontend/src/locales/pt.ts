@@ -126,7 +126,6 @@ export const pt = {
   },
   adminProducts: {
     title: 'Gerenciar Produtos',
-    create: 'Novo Produto',
     editTitle: 'Editar Produto',
     empty: 'Nenhum produto cadastrado',
     productName: 'Nome do Produto',
@@ -149,7 +148,6 @@ export const pt = {
     descriptionLabel: 'Descrição',
     priceLabel: 'Preço',
     toast: {
-      created: 'Produto criado com sucesso!',
       updated: 'Produto atualizado com sucesso!',
       saveError: 'Erro ao salvar produto',
       deleteError: 'Erro ao excluir produto',
