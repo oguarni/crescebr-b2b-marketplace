@@ -26,13 +26,11 @@ test.describe('buyer catalogue', () => {
     expect(productResponses.every(status => status < 400)).toBe(true);
   });
 
-  test('a signed-in buyer can open the cart', async ({ page }) => {
+  test('an old cart link leads to the quotation request', async ({ page }) => {
     await signIn(page, 'buyer');
     await page.goto('/cart');
-    await expect(page).toHaveURL(/\/cart/);
-    // The cart is reachable and rendered something — an empty cart is a valid
-    // state, so the assertion is on arrival, not on contents.
-    await expect(page.locator('body')).not.toBeEmpty();
+    await expect(page).toHaveURL(/\/quotation-request$/);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   });
 
   test('no console error on the buyer entry path', async ({ page }) => {

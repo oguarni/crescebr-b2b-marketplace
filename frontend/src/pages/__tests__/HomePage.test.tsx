@@ -583,11 +583,10 @@ describe('HomePage', () => {
     );
   });
 
-  it('has no shortcut to the cart, which no action can fill', async () => {
+  it('titles the catalog for screen readers', async () => {
     await renderHomePage();
     await screen.findByText('Industrial Pump');
 
-    expect(document.querySelector('[data-testid="ShoppingBagOutlinedIcon"]')).toBeNull();
     expect(screen.getByRole('heading', { level: 1, name: 'Catalog' })).toBeInTheDocument();
   });
 

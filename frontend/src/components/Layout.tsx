@@ -2,7 +2,6 @@ import React, { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Box } from '@mui/material';
 import Navbar from './Navbar';
-import CartDrawer from './CartDrawer';
 import { MobileBottomNav } from './navigation/MobileBottomNav';
 import { useT } from '../contexts/LanguageContext';
 import type { TranslationKey } from '../locales';
@@ -25,8 +24,6 @@ const TITLE_KEY_BY_PREFIX: [string, TranslationKey][] = [
   ['/quote-comparison', 'pageTitle.quoteComparison'],
   ['/quotation-request', 'pageTitle.quotationRequest'],
   ['/quotations', 'pageTitle.quotationDetail'],
-  ['/checkout', 'pageTitle.checkout'],
-  ['/cart', 'pageTitle.cart'],
   ['/products/', 'pageTitle.productDetail'],
 ];
 
@@ -48,7 +45,6 @@ const Layout: React.FC = () => {
         <Outlet />
       </Box>
       <MobileBottomNav />
-      <CartDrawer />
     </Box>
   );
 };

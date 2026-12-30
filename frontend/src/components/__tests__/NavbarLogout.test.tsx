@@ -33,10 +33,6 @@ vi.mock('../../contexts/AuthContext', async () => {
   return { AuthProvider, useAuth: () => ReactModule.useContext(Context) };
 });
 
-vi.mock('../../contexts/CartContext', () => ({
-  useCart: () => ({ items: [], totalItems: 0 }),
-}));
-
 vi.mock('../../contexts/QuotationContext', () => ({
   useQuotationRequest: () => ({ items: [], totalItems: 0, toggleDrawer: vi.fn() }),
 }));

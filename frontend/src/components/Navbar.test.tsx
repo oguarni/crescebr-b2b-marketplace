@@ -3,7 +3,6 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { AuthProvider } from '../contexts/AuthContext';
-import { CartProvider } from '../contexts/CartContext';
 import { QuotationProvider } from '../contexts/QuotationContext';
 import Navbar from './Navbar';
 import theme from '../theme';
@@ -41,24 +40,6 @@ vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => mockAuthContext,
 }));
 
-// Mock useCart hook
-const mockCartContext = {
-  items: [],
-  totalItems: 0,
-  totalPrice: 0,
-  isOpen: false,
-  addItem: vi.fn(),
-  removeItem: vi.fn(),
-  updateQuantity: vi.fn(),
-  clearCart: vi.fn(),
-  toggleCart: vi.fn(),
-};
-
-vi.mock('../contexts/CartContext', () => ({
-  CartProvider: ({ children }: { children: React.ReactNode }) => children,
-  useCart: () => mockCartContext,
-}));
-
 // Mock useQuotationRequest hook
 const mockQuotationContext = {
   items: [] as Array<{ id: number; productId: number; quantity: number }>,
@@ -82,11 +63,9 @@ const renderNavbar = () => {
     <BrowserRouter>
       <ThemeProvider theme={theme}>
         <AuthProvider>
-          <CartProvider>
-            <QuotationProvider>
-              <Navbar />
-            </QuotationProvider>
-          </CartProvider>
+          <QuotationProvider>
+            <Navbar />
+          </QuotationProvider>
         </AuthProvider>
       </ThemeProvider>
     </BrowserRouter>

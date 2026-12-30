@@ -20,10 +20,6 @@ export const pt = {
     notDefined: 'Não definida',
     categoryValue: 'Categoria: {{category}}',
   },
-  cart: {
-    empty: 'Seu carrinho está vazio',
-    loginToCheckout: 'Faça login para finalizar a compra',
-  },
   access: {
     adminOnly:
       'Acesso negado. Você precisa de permissões de administrador para acessar esta página.',
@@ -83,8 +79,6 @@ export const pt = {
     quoteComparison: 'Comparar Cotações',
     quotationRequest: 'Solicitar Cotação',
     quotationDetail: 'Detalhes da Cotação',
-    checkout: 'Checkout',
-    cart: 'Carrinho',
     productDetail: 'Detalhes do Produto',
   },
   login: {
@@ -207,37 +201,6 @@ export const pt = {
     emptyNoOrders: 'Você ainda não fez nenhum pedido',
     trackingCode: 'Código de Rastreamento',
     historyError: 'Erro ao carregar histórico do pedido',
-  },
-  checkout: {
-    demoOrderPlaced: 'Seu pedido de demonstração #{{orderId}} foi registrado.',
-    deliveryEstimate: 'Prazo de entrega: {{days}} dias úteis',
-    simulatedNotice:
-      'Esta foi uma compra simulada. Nenhum pagamento foi processado e nenhum dado de cartão foi armazenado.',
-    fillDemoData: 'Preencher dados de demonstração',
-    demoModeTitle: 'Modo demonstração.',
-    demoModeBody:
-      'Esta é uma compra simulada — nenhum pagamento é processado. Clique no botão para preencher os campos automaticamente.',
-    shippingSection: 'Informações de Entrega',
-    addressLabel: 'Endereço Completo',
-    shippingLine: 'Frete: {{cost}} - Entrega em {{days}} dias úteis',
-    paymentSection: 'Informações de Pagamento',
-    paymentMethod: 'Método de Pagamento',
-    creditCard: 'Cartão de Crédito',
-    cardNumber: 'Número do Cartão',
-    cardName: 'Nome no Cartão',
-    cardNamePlaceholder: 'Nome como no cartão',
-    demoCardName: 'Comprador Demonstração',
-    pixNotice: 'Após confirmar o pedido, você receberá o código PIX para pagamento.',
-    sslNotice: 'Seus dados estão protegidos com criptografia SSL',
-    termsNotice: 'Ao finalizar, você concorda com nossos termos de uso',
-    toast: {
-      shippingRequired: 'Informações de entrega são obrigatórias',
-      cardFieldsRequired: 'Todos os campos do cartão são obrigatórios',
-      cardNumberLength: 'Número do cartão deve ter 16 dígitos',
-      cvvLength: 'CVV deve ter 3 dígitos',
-      pixEmailRequired: 'Email para PIX é obrigatório',
-      demoFilled: 'Dados de demonstração preenchidos. Agora é só finalizar o pedido.',
-    },
   },
   quoteComparison: {
     product: 'Produto',

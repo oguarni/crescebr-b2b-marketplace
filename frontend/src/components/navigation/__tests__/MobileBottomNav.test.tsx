@@ -80,6 +80,6 @@ describe('activeBottomNavItem', () => {
     const items = bottomNavItemsFor('customer');
     expect(activeBottomNavItem(items, '/my-orders/')?.path).toBe('/my-orders');
     expect(activeBottomNavItem(items, '/')?.path).toBe('/');
-    expect(activeBottomNavItem(items, '/checkout')).toBeNull();
+    expect(activeBottomNavItem(items, '/quotations/1')).toBeNull();
   });
 });
