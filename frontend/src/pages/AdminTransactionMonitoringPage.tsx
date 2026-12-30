@@ -52,7 +52,12 @@ import {
 } from 'recharts';
 import { authService } from '../services/authService';
 import toast from 'react-hot-toast';
-import { useT } from '../contexts/LanguageContext';
+import { useLanguage } from '../contexts/LanguageContext';
+import { useDateFormat } from '../hooks/useDateFormat';
+import { formatBRL } from '../utils/currency';
+import { ORDER_STATUSES, orderStatusLabel } from '../utils/orderStatus';
+import { downloadCsv, toCsv } from '../utils/productCsv';
+import { dateLocaleFor } from '../utils/supplierDashboard';
 import { formatOrderNumber } from '../utils/orderNumber';
 
 interface TransactionData {
@@ -91,11 +96,11 @@ interface DashboardMetrics {
   pendingOrders: number;
   completedOrders: number;
   averageOrderValue: number;
-  growthRate: number;
 }
 
 const AdminTransactionMonitoringPage: React.FC = () => {
-  const t = useT();
+  const { t, language } = useLanguage();
+  const formatDate = useDateFormat();
   const [transactionData, setTransactionData] = useState<TransactionData | null>(null);
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [loading, setLoading] = useState(true);
@@ -135,48 +140,28 @@ const AdminTransactionMonitoringPage: React.FC = () => {
         const completedOrders = data.ordersByStatus.delivered || 0;
         const averageOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
 
-        // Mock growth rate calculation (in a real app, you'd compare with previous period)
-        const growthRate = 15.3; // Example growth rate
-
         return {
           totalRevenue,
           totalOrders,
           pendingOrders,
           completedOrders,
           averageOrderValue,
-          growthRate,
         };
       };
 
       setMetrics(calculateMetrics());
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Error loading transaction data';
+      const errorMessage =
+        err instanceof Error ? err.message : t('transactionMonitoring.loadError');
       setError(errorMessage);
     } finally {
       setLoading(false);
     }
-  }, [dateRange, statusFilter]);
+  }, [dateRange, statusFilter, t]);
 
   useEffect(() => {
     loadTransactionData();
   }, [loadTransactionData]);
-
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-    }).format(value);
-  };
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('pt-BR', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
 
   const getStatusColor = (
     status: string
@@ -197,17 +182,6 @@ const AdminTransactionMonitoringPage: React.FC = () => {
     }
   };
 
-  const getStatusLabel = (status: string) => {
-    const statusMap: Record<string, string> = {
-      pending: 'Pendente',
-      processing: 'Processando',
-      shipped: 'Enviado',
-      delivered: 'Entregue',
-      cancelled: 'Cancelado',
-    };
-    return statusMap[status.toLowerCase()] || status;
-  };
-
   // Generate chart data
   const generateRevenueChartData = () => {
     if (!transactionData?.orders) return [];
@@ -222,10 +196,16 @@ const AdminTransactionMonitoringPage: React.FC = () => {
       const dayOrders = transactionData.orders.filter(
         order => order.createdAt.split('T')[0] === date
       );
-      const revenue = dayOrders.reduce((sum, order) => sum + order.totalAmount, 0);
+      // PostgreSQL decimals arrive as text, and adding text joins it.
+      const revenue = dayOrders.reduce((sum, order) => sum + Number(order.totalAmount), 0);
 
       return {
-        date: new Date(date).toLocaleDateString('pt-BR', { month: 'short', day: 'numeric' }),
+        // The day is a UTC date; formatting it in Brazil's time would show the day before.
+        date: new Date(date).toLocaleDateString(dateLocaleFor(language), {
+          month: 'short',
+          day: 'numeric',
+          timeZone: 'UTC',
+        }),
         revenue,
         orders: dayOrders.length,
       };
@@ -239,7 +219,7 @@ const AdminTransactionMonitoringPage: React.FC = () => {
     const colors = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8'];
 
     return Object.entries(transactionData.ordersByStatus).map(([status, count], index) => ({
-      name: getStatusLabel(status),
+      name: orderStatusLabel(t, status),
       value: count,
       fill: colors[index % colors.length],
     }));
@@ -248,31 +228,27 @@ const AdminTransactionMonitoringPage: React.FC = () => {
   const handleExportData = () => {
     if (!transactionData) return;
 
-    const csvData = transactionData.orders.map(order => ({
-      [t('transactionMonitoring.csv.orderId')]: order.id,
-      [t('transactionMonitoring.csv.company')]: order.user.companyName,
-      [t('transactionMonitoring.csv.status')]: getStatusLabel(order.status),
-      [t('transactionMonitoring.csv.totalValue')]: order.totalAmount,
-      [t('transactionMonitoring.csv.createdAt')]: formatDate(order.createdAt),
-      [t('transactionMonitoring.csv.deliveryDate')]: order.estimatedDeliveryDate
-        ? formatDate(order.estimatedDeliveryDate)
-        : 'N/A',
-      [t('transactionMonitoring.csv.trackingNumber')]: order.trackingNumber || 'N/A',
-    }));
-
-    // Simple CSV export (in a real app, you'd use a proper CSV library)
-    const csvContent = [
-      Object.keys(csvData[0]).join(','),
-      ...csvData.map(row => Object.values(row).join(',')),
-    ].join('\n');
-
-    const blob = new Blob([csvContent], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `transacoes_${dateRange.startDate}_${dateRange.endDate}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const csv = toCsv(
+      [
+        t('transactionMonitoring.csv.orderId'),
+        t('transactionMonitoring.csv.company'),
+        t('transactionMonitoring.csv.status'),
+        t('transactionMonitoring.csv.totalValue'),
+        t('transactionMonitoring.csv.createdAt'),
+        t('transactionMonitoring.csv.deliveryDate'),
+        t('transactionMonitoring.csv.trackingNumber'),
+      ],
+      transactionData.orders.map(order => [
+        order.id,
+        order.user.companyName,
+        orderStatusLabel(t, order.status),
+        Number(order.totalAmount),
+        formatDate.dateTime(order.createdAt),
+        order.estimatedDeliveryDate ? formatDate.date(order.estimatedDeliveryDate) : '',
+        order.trackingNumber ?? '',
+      ])
+    );
+    downloadCsv(csv, `transacoes_${dateRange.startDate}_${dateRange.endDate}.csv`);
 
     toast.success(t('transactionMonitoring.exportSuccess'));
   };
@@ -315,7 +291,7 @@ const AdminTransactionMonitoringPage: React.FC = () => {
               onClick={loadTransactionData}
               disabled={loading}
             >
-              Atualizar
+              {t('common.update')}
             </Button>
             <Button
               variant='contained'
@@ -323,7 +299,7 @@ const AdminTransactionMonitoringPage: React.FC = () => {
               onClick={handleExportData}
               disabled={!transactionData?.orders.length}
             >
-              Exportar
+              {t('transactionMonitoring.export')}
             </Button>
           </Box>
         </Box>
@@ -346,13 +322,13 @@ const AdminTransactionMonitoringPage: React.FC = () => {
             gutterBottom
             sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
           >
-            <FilterList /> Filtros
+            <FilterList /> {t('transactionMonitoring.filters')}
           </Typography>
           <Grid container spacing={3} alignItems='center'>
             <Grid size={{ xs: 12, sm: 3 }}>
               <TextField
                 fullWidth
-                label='Data Inicial'
+                label={t('transactionMonitoring.startDate')}
                 type='date'
                 value={dateRange.startDate}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
@@ -364,7 +340,7 @@ const AdminTransactionMonitoringPage: React.FC = () => {
             <Grid size={{ xs: 12, sm: 3 }}>
               <TextField
                 fullWidth
-                label='Data Final'
+                label={t('transactionMonitoring.endDate')}
                 type='date'
                 value={dateRange.endDate}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
@@ -375,30 +351,21 @@ const AdminTransactionMonitoringPage: React.FC = () => {
             </Grid>
             <Grid size={{ xs: 12, sm: 3 }}>
               <FormControl fullWidth>
-                <InputLabel>Status</InputLabel>
+                <InputLabel id='transaction-status-label'>Status</InputLabel>
                 <Select
+                  labelId='transaction-status-label'
                   value={statusFilter}
                   label='Status'
                   onChange={e => setStatusFilter(e.target.value)}
                 >
-                  <MenuItem value=''>Todos</MenuItem>
-                  <MenuItem value='pending'>Pendente</MenuItem>
-                  <MenuItem value='processing'>Processando</MenuItem>
-                  <MenuItem value='shipped'>Enviado</MenuItem>
-                  <MenuItem value='delivered'>Entregue</MenuItem>
-                  <MenuItem value='cancelled'>Cancelado</MenuItem>
+                  <MenuItem value=''>{t('common.all')}</MenuItem>
+                  {ORDER_STATUSES.map(status => (
+                    <MenuItem key={status} value={status}>
+                      {orderStatusLabel(t, status)}
+                    </MenuItem>
+                  ))}
                 </Select>
               </FormControl>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 3 }}>
-              <Button
-                fullWidth
-                variant='outlined'
-                onClick={loadTransactionData}
-                sx={{ height: '56px' }}
-              >
-                Aplicar Filtros
-              </Button>
             </Grid>
           </Grid>
         </CardContent>
@@ -408,22 +375,16 @@ const AdminTransactionMonitoringPage: React.FC = () => {
       {metrics && (
         <Grid container spacing={3} sx={{ mb: 4 }}>
           <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-            <Card>
+            <Card sx={{ height: '100%' }}>
               <CardContent>
                 <Box
                   sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
                 >
                   <Box>
                     <Typography color='textSecondary' gutterBottom variant='body2'>
-                      Receita Total
+                      {t('transactionMonitoring.totalRevenue')}
                     </Typography>
-                    <Typography variant='h4'>{formatCurrency(metrics.totalRevenue)}</Typography>
-                    <Box sx={{ display: 'flex', alignItems: 'center', mt: 1 }}>
-                      <TrendingUp sx={{ color: 'success.main', mr: 0.5 }} fontSize='small' />
-                      <Typography variant='body2' sx={{ color: 'success.main' }}>
-                        +{metrics.growthRate}%
-                      </Typography>
-                    </Box>
+                    <Typography variant='h4'>{formatBRL(metrics.totalRevenue)}</Typography>
                   </Box>
                   <AttachMoney sx={{ fontSize: 40, color: 'primary.main' }} />
                 </Box>
@@ -432,14 +393,14 @@ const AdminTransactionMonitoringPage: React.FC = () => {
           </Grid>
 
           <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-            <Card>
+            <Card sx={{ height: '100%' }}>
               <CardContent>
                 <Box
                   sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
                 >
                   <Box>
                     <Typography color='textSecondary' gutterBottom variant='body2'>
-                      Total de Pedidos
+                      {t('transactionMonitoring.totalOrders')}
                     </Typography>
                     <Typography variant='h4'>{metrics.totalOrders}</Typography>
                     <Typography variant='body2' color='text.secondary' sx={{ mt: 1 }}>
@@ -455,7 +416,7 @@ const AdminTransactionMonitoringPage: React.FC = () => {
           </Grid>
 
           <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-            <Card>
+            <Card sx={{ height: '100%' }}>
               <CardContent>
                 <Box
                   sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
@@ -464,11 +425,9 @@ const AdminTransactionMonitoringPage: React.FC = () => {
                     <Typography color='textSecondary' gutterBottom variant='body2'>
                       {t('transactionMonitoring.averageOrderValue')}
                     </Typography>
-                    <Typography variant='h4'>
-                      {formatCurrency(metrics.averageOrderValue)}
-                    </Typography>
+                    <Typography variant='h4'>{formatBRL(metrics.averageOrderValue)}</Typography>
                     <Typography variant='body2' color='text.secondary' sx={{ mt: 1 }}>
-                      Por pedido
+                      {t('transactionMonitoring.perOrder')}
                     </Typography>
                   </Box>
                   <Timeline sx={{ fontSize: 40, color: 'warning.main' }} />
@@ -478,7 +437,7 @@ const AdminTransactionMonitoringPage: React.FC = () => {
           </Grid>
 
           <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-            <Card>
+            <Card sx={{ height: '100%' }}>
               <CardContent>
                 <Box
                   sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
@@ -494,7 +453,11 @@ const AdminTransactionMonitoringPage: React.FC = () => {
                       %
                     </Typography>
                     <Typography variant='body2' color='text.secondary' sx={{ mt: 1 }}>
-                      {metrics.completedOrders} entregues
+                      {metrics.completedOrders === 1
+                        ? t('transactionMonitoring.deliveredOne')
+                        : t('transactionMonitoring.deliveredOther', {
+                            count: metrics.completedOrders,
+                          })}
                     </Typography>
                   </Box>
                   <TrendingUp sx={{ fontSize: 40, color: 'success.main' }} />
@@ -520,7 +483,10 @@ const AdminTransactionMonitoringPage: React.FC = () => {
                     <XAxis dataKey='date' />
                     <YAxis tickFormatter={(value: number) => `R$ ${(value / 1000).toFixed(0)}k`} />
                     <Tooltip
-                      formatter={(value: unknown) => [formatCurrency(value as number), 'Receita']}
+                      formatter={(value: unknown) => [
+                        formatBRL(value as number),
+                        t('transactionMonitoring.revenue'),
+                      ]}
                     />
                     <Line type='monotone' dataKey='revenue' stroke='#1976d2' strokeWidth={2} />
                   </LineChart>
@@ -534,7 +500,7 @@ const AdminTransactionMonitoringPage: React.FC = () => {
           <Card>
             <CardContent>
               <Typography variant='h6' gutterBottom>
-                Status dos Pedidos
+                {t('transactionMonitoring.ordersByStatus')}
               </Typography>
               <Box sx={{ height: 300 }}>
                 <ResponsiveContainer width='100%' height='100%'>
@@ -600,18 +566,20 @@ const AdminTransactionMonitoringPage: React.FC = () => {
                     </TableCell>
                     <TableCell>
                       <Chip
-                        label={getStatusLabel(order.status)}
+                        label={orderStatusLabel(t, order.status)}
                         size='small'
                         color={getStatusColor(order.status)}
                       />
                     </TableCell>
                     <TableCell align='right'>
                       <Typography variant='subtitle2' color='primary'>
-                        {formatCurrency(order.totalAmount)}
+                        {formatBRL(order.totalAmount)}
                       </Typography>
                     </TableCell>
                     <TableCell sx={{ display: { xs: 'none', md: 'table-cell' } }}>
-                      <Typography variant='body2'>{formatDate(order.createdAt)}</Typography>
+                      <Typography variant='body2'>
+                        {formatDate.dateTime(order.createdAt)}
+                      </Typography>
                     </TableCell>
                     <TableCell align='center'>
                       <IconButton
@@ -665,7 +633,9 @@ const AdminTransactionMonitoringPage: React.FC = () => {
             <Box sx={{ mt: 1 }}>
               <Grid container spacing={2}>
                 <Grid size={{ xs: 12, sm: 6 }}>
-                  <Typography variant='subtitle2'>Empresa</Typography>
+                  <Typography variant='subtitle2'>
+                    {t('transactionMonitoring.csv.company')}
+                  </Typography>
                   <Typography variant='body2' sx={{ mb: 2 }}>
                     {selectedOrder.user.companyName}
                   </Typography>
@@ -679,16 +649,18 @@ const AdminTransactionMonitoringPage: React.FC = () => {
                 <Grid size={{ xs: 12, sm: 6 }}>
                   <Typography variant='subtitle2'>Status</Typography>
                   <Chip
-                    label={getStatusLabel(selectedOrder.status)}
+                    label={orderStatusLabel(t, selectedOrder.status)}
                     size='small'
                     color={getStatusColor(selectedOrder.status)}
                     sx={{ mb: 2 }}
                   />
                 </Grid>
                 <Grid size={{ xs: 12, sm: 6 }}>
-                  <Typography variant='subtitle2'>Valor Total</Typography>
+                  <Typography variant='subtitle2'>
+                    {t('transactionMonitoring.csv.totalValue')}
+                  </Typography>
                   <Typography variant='h6' color='primary' sx={{ mb: 2 }}>
-                    {formatCurrency(selectedOrder.totalAmount)}
+                    {formatBRL(selectedOrder.totalAmount)}
                   </Typography>
                 </Grid>
                 <Grid size={{ xs: 12, sm: 6 }}>
@@ -696,14 +668,16 @@ const AdminTransactionMonitoringPage: React.FC = () => {
                     {t('transactionMonitoring.createdAt')}
                   </Typography>
                   <Typography variant='body2' sx={{ mb: 2 }}>
-                    {formatDate(selectedOrder.createdAt)}
+                    {formatDate.dateTime(selectedOrder.createdAt)}
                   </Typography>
                 </Grid>
                 <Grid size={{ xs: 12, sm: 6 }}>
-                  <Typography variant='subtitle2'>Data de Entrega Estimada</Typography>
+                  <Typography variant='subtitle2'>
+                    {t('transactionMonitoring.estimatedDelivery')}
+                  </Typography>
                   <Typography variant='body2' sx={{ mb: 2 }}>
                     {selectedOrder.estimatedDeliveryDate
-                      ? formatDate(selectedOrder.estimatedDeliveryDate)
+                      ? formatDate.dateTime(selectedOrder.estimatedDeliveryDate)
                       : t('common.notDefined')}
                   </Typography>
                 </Grid>
@@ -728,7 +702,7 @@ const AdminTransactionMonitoringPage: React.FC = () => {
           )}
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setOrderDetailDialog(false)}>Fechar</Button>
+          <Button onClick={() => setOrderDetailDialog(false)}>{t('common.close')}</Button>
         </DialogActions>
       </Dialog>
     </Container>

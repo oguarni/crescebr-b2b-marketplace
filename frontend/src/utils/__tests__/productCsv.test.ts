@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Product } from '@shared/types';
-import { downloadCsv, toProductsCsv } from '../productCsv';
+import { downloadCsv, toCsv, toProductsCsv } from '../productCsv';
 
 const product = (overrides: Partial<Product> = {}): Product => ({
   id: 1,
@@ -17,6 +17,23 @@ const product = (overrides: Partial<Product> = {}): Product => ({
   leadTime: 7,
   availability: 'in_stock',
   ...overrides,
+});
+
+describe('toCsv', () => {
+  it('keeps commas in their column and neutralises formulas', () => {
+    const csv = toCsv(
+      ['Empresa', 'Total'],
+      [
+        ['Aço, Cia "Sul"', 10.5],
+        ['=HYPERLINK("x")', -1],
+      ]
+    );
+    expect(csv.split('\n')).toEqual([
+      '"Empresa","Total"',
+      '"Aço, Cia ""Sul""","10.5"',
+      `"'=HYPERLINK(""x"")","-1"`,
+    ]);
+  });
 });
 
 describe('toProductsCsv', () => {

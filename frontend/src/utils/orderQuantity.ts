@@ -1,5 +1,8 @@
 import { Product } from '@shared/types';
 
+/** Largest quantity the database can store (PostgreSQL INTEGER). */
+export const MAX_QUANTITY = 2_147_483_647;
+
 /**
  * Resolves the order step for a product, which is its minimum order quantity
  * (MOQ). Buyers add and adjust quantities in whole multiples of this step, so a

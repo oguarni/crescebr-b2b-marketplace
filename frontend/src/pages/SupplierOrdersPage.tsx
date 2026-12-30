@@ -60,6 +60,7 @@ import { browserLogger } from '../utils/browserLogger';
 import { useT } from '../contexts/LanguageContext';
 import { useDateFormat } from '../hooks/useDateFormat';
 import type { TranslationKey } from '../locales';
+import { formatOrderNumber } from '../utils/orderNumber';
 import { orderStatusLabel, orderTimelineDescription } from '../utils/orderStatus';
 
 interface StatusUpdateDialog {
@@ -173,7 +174,9 @@ const OrderCard: React.FC<OrderCardProps> = ({ order, onViewDetails, onOpenStatu
       <CardContent>
         <Box display='flex' justifyContent='space-between' alignItems='start' mb={2}>
           <Box>
-            <Typography variant='h6'>{t('supplierOrders.orderTitle', { id: order.id })}</Typography>
+            <Typography variant='h6'>
+              {t('supplierOrders.orderTitle', { id: formatOrderNumber(order.id) })}
+            </Typography>
             <Typography variant='body2' color='text.secondary'>
               {order.company?.companyName}
             </Typography>
@@ -358,10 +361,13 @@ const SupplierOrdersPage: React.FC = () => {
     });
   };
 
+  // Cards show the order number as "#B7E3C2A9", so a pasted "#" must still match.
+  const search = searchTerm.trim().replace(/^#/, '').toLowerCase();
+
   const filteredOrders = orders.filter(order => {
     const matchesSearch =
-      order.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      order.company?.companyName?.toLowerCase().includes(searchTerm.toLowerCase());
+      order.id.toLowerCase().includes(search) ||
+      order.company?.companyName?.toLowerCase().includes(search);
     const matchesStatus = !statusFilter || order.status === statusFilter;
 
     let matchesDate = true;
@@ -501,8 +507,9 @@ const SupplierOrdersPage: React.FC = () => {
             </Grid>
             <Grid size={{ xs: 12, sm: 3 }}>
               <FormControl fullWidth>
-                <InputLabel>{t('supplierOrders.status')}</InputLabel>
+                <InputLabel id='order-filter-status'>{t('supplierOrders.status')}</InputLabel>
                 <Select
+                  labelId='order-filter-status'
                   value={statusFilter}
                   label={t('supplierOrders.status')}
                   onChange={e => setStatusFilter(e.target.value)}
@@ -520,8 +527,9 @@ const SupplierOrdersPage: React.FC = () => {
             </Grid>
             <Grid size={{ xs: 12, sm: 3 }}>
               <FormControl fullWidth>
-                <InputLabel>{t('supplierOrders.dateRange')}</InputLabel>
+                <InputLabel id='order-filter-date'>{t('supplierOrders.dateRange')}</InputLabel>
                 <Select
+                  labelId='order-filter-date'
                   value={dateFilter}
                   label={t('supplierOrders.dateRange')}
                   onChange={e => setDateFilter(e.target.value)}
@@ -538,7 +546,13 @@ const SupplierOrdersPage: React.FC = () => {
       </Card>
 
       {/* Tabs */}
-      <Tabs value={selectedTab} onChange={(_, newValue) => setSelectedTab(newValue)} sx={{ mb: 2 }}>
+      <Tabs
+        value={selectedTab}
+        onChange={(_, newValue) => setSelectedTab(newValue)}
+        variant='scrollable'
+        allowScrollButtonsMobile
+        sx={{ mb: 2 }}
+      >
         {TAB_KEYS.map(key => (
           <Tab
             key={key}
@@ -581,8 +595,9 @@ const SupplierOrdersPage: React.FC = () => {
         <DialogContent>
           <Box sx={{ mt: 2 }}>
             <FormControl fullWidth sx={{ mb: 2 }}>
-              <InputLabel>{t('supplierOrders.status')}</InputLabel>
+              <InputLabel id='order-new-status'>{t('supplierOrders.status')}</InputLabel>
               <Select
+                labelId='order-new-status'
                 value={statusUpdateDialog.newStatus}
                 label={t('supplierOrders.status')}
                 onChange={e =>
@@ -682,7 +697,9 @@ const SupplierOrdersPage: React.FC = () => {
         fullWidth
       >
         <DialogTitle>
-          {t('supplierOrders.detailsDialog.title', { id: selectedOrder?.id ?? '' })}
+          {t('supplierOrders.detailsDialog.title', {
+            id: selectedOrder ? formatOrderNumber(selectedOrder.id) : '',
+          })}
         </DialogTitle>
         <DialogContent>
           {selectedOrder && (

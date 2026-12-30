@@ -19,7 +19,6 @@ import {
   TableHead,
   TableRow,
   IconButton,
-  Avatar,
   Chip,
   Alert,
   CircularProgress,
@@ -33,7 +32,10 @@ import { Product } from '@shared/types';
 import { productsService } from '../services/productsService';
 import toast from 'react-hot-toast';
 import { useT } from '../contexts/LanguageContext';
+import { ProductThumbnail } from '../components/ProductThumbnail';
 import { browserLogger } from '../utils/browserLogger';
+import { optimizeImageUrl } from '../utils/imageUrl';
+import { formatBRL } from '../utils/currency';
 import { categoryLabel } from '../utils/catalogLabels';
 
 interface ProductFormData {
@@ -43,6 +45,10 @@ interface ProductFormData {
   imageUrl: string;
   category: string;
 }
+
+// Menu values. Stored names carry a prefix, so none can equal the action entry.
+const NEW_CATEGORY = 'new';
+const STORED_CATEGORY = 'stored:';
 
 const AdminProductsPage: React.FC = () => {
   const t = useT();
@@ -62,6 +68,9 @@ const AdminProductsPage: React.FC = () => {
     category: '',
   });
   const [formLoading, setFormLoading] = useState(false);
+  // Kept apart from the category itself: the name field used to be shown only
+  // while the category equalled the menu entry, so the first letter typed hid it.
+  const [addingCategory, setAddingCategory] = useState(false);
 
   const loadProducts = useCallback(async () => {
     setLoading(true);
@@ -71,12 +80,12 @@ const AdminProductsPage: React.FC = () => {
       const response = await productsService.getAllProducts({ limit: 100 });
       setProducts(response.products);
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Erro ao carregar produtos';
+      const errorMessage = err instanceof Error ? err.message : t('adminProducts.loadError');
       setError(errorMessage);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   const loadCategories = useCallback(async () => {
     try {
@@ -101,11 +110,13 @@ const AdminProductsPage: React.FC = () => {
       category: '',
     });
     setEditingProduct(null);
+    setAddingCategory(false);
   };
 
   const handleOpenDialog = (product?: Product) => {
     if (product) {
       setEditingProduct(product);
+      setAddingCategory(false);
       setFormData({
         name: product.name,
         description: product.description,
@@ -154,7 +165,7 @@ const AdminProductsPage: React.FC = () => {
 
       if (editingProduct) {
         await productsService.updateProduct(editingProduct.id, productData);
-        toast.success('Produto atualizado com sucesso!');
+        toast.success(t('adminProducts.toast.updated'));
       } else {
         await productsService.createProduct({
           ...productData,
@@ -166,14 +177,14 @@ const AdminProductsPage: React.FC = () => {
           specifications: {},
           tierPricing: [],
         });
-        toast.success('Produto criado com sucesso!');
+        toast.success(t('adminProducts.toast.created'));
       }
 
       handleCloseDialog();
       loadProducts();
       loadCategories();
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Erro ao salvar produto';
+      const errorMessage = err instanceof Error ? err.message : t('adminProducts.toast.saveError');
       toast.error(errorMessage);
     } finally {
       setFormLoading(false);
@@ -181,7 +192,7 @@ const AdminProductsPage: React.FC = () => {
   };
 
   const handleDeleteProduct = async (product: Product) => {
-    if (!window.confirm(`Tem certeza que deseja excluir "${product.name}"?`)) {
+    if (!window.confirm(t('adminProducts.confirmDelete', { name: product.name }))) {
       return;
     }
 
@@ -191,16 +202,10 @@ const AdminProductsPage: React.FC = () => {
       loadProducts();
       loadCategories();
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Erro ao excluir produto';
+      const errorMessage =
+        err instanceof Error ? err.message : t('adminProducts.toast.deleteError');
       toast.error(errorMessage);
     }
-  };
-
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-    }).format(price);
   };
 
   return (
@@ -208,10 +213,10 @@ const AdminProductsPage: React.FC = () => {
       <Box sx={{ mb: 4 }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
           <Typography variant='h4' component='h1'>
-            Gerenciar Produtos
+            {t('adminProducts.title')}
           </Typography>
           <Button variant='contained' startIcon={<Add />} onClick={() => handleOpenDialog()}>
-            Novo Produto
+            {t('adminProducts.create')}
           </Button>
         </Box>
         <Typography variant='body1' color='text.secondary'>
@@ -251,12 +256,7 @@ const AdminProductsPage: React.FC = () => {
                   {products.map(product => (
                     <TableRow key={product.id}>
                       <TableCell sx={{ display: { xs: 'none', sm: 'table-cell' } }}>
-                        <Avatar
-                          src={product.imageUrl}
-                          alt={product.name}
-                          variant='rounded'
-                          sx={{ width: 50, height: 50 }}
-                        />
+                        <ProductThumbnail product={product} size={50} />
                       </TableCell>
                       <TableCell>
                         <Typography variant='subtitle2'>{product.name}</Typography>
@@ -276,7 +276,7 @@ const AdminProductsPage: React.FC = () => {
                       </TableCell>
                       <TableCell>
                         <Typography variant='subtitle2' color='primary'>
-                          {formatPrice(product.price)}
+                          {formatBRL(product.price)}
                         </Typography>
                       </TableCell>
                       <TableCell>
@@ -309,7 +309,7 @@ const AdminProductsPage: React.FC = () => {
             {products.length === 0 && (
               <Box textAlign='center' py={4}>
                 <Typography variant='body1' color='text.secondary'>
-                  Nenhum produto cadastrado
+                  {t('adminProducts.empty')}
                 </Typography>
               </Box>
             )}
@@ -319,13 +319,15 @@ const AdminProductsPage: React.FC = () => {
 
       {/* Product Form Dialog */}
       <Dialog open={dialogOpen} onClose={handleCloseDialog} maxWidth='md' fullWidth>
-        <DialogTitle>{editingProduct ? 'Editar Produto' : 'Novo Produto'}</DialogTitle>
+        <DialogTitle>
+          {editingProduct ? t('adminProducts.editTitle') : t('adminProducts.create')}
+        </DialogTitle>
         <DialogContent>
           <Grid container spacing={2} sx={{ mt: 1 }}>
             <Grid size={{ xs: 12 }}>
               <TextField
                 fullWidth
-                label='Nome do Produto'
+                label={t('adminProducts.productName')}
                 value={formData.name}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                   setFormData({ ...formData, name: e.target.value })
@@ -358,29 +360,44 @@ const AdminProductsPage: React.FC = () => {
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
               <FormControl fullWidth>
-                <InputLabel>Categoria</InputLabel>
+                <InputLabel id='product-category-label'>
+                  {t('adminProducts.categoryColumn')}
+                </InputLabel>
                 <Select
-                  value={formData.category}
-                  label='Categoria'
-                  onChange={e => setFormData({ ...formData, category: String(e.target.value) })}
+                  labelId='product-category-label'
+                  value={
+                    addingCategory
+                      ? NEW_CATEGORY
+                      : formData.category && `${STORED_CATEGORY}${formData.category}`
+                  }
+                  label={t('adminProducts.categoryColumn')}
+                  onChange={e => {
+                    const isNew = e.target.value === NEW_CATEGORY;
+                    setAddingCategory(isNew);
+                    setFormData({
+                      ...formData,
+                      category: isNew ? '' : e.target.value.slice(STORED_CATEGORY.length),
+                    });
+                  }}
                 >
                   {categories.map(category => (
-                    <MenuItem key={category} value={category}>
+                    <MenuItem key={category} value={`${STORED_CATEGORY}${category}`}>
                       {categoryLabel(t, category)}
                     </MenuItem>
                   ))}
-                  <MenuItem value='Nova Categoria'>
-                    <em>+ Nova Categoria</em>
+                  <MenuItem value={NEW_CATEGORY}>
+                    <em>{t('adminProducts.newCategory')}</em>
                   </MenuItem>
                 </Select>
               </FormControl>
             </Grid>
-            {formData.category === 'Nova Categoria' && (
+            {addingCategory && (
               <Grid size={{ xs: 12 }}>
                 <TextField
                   fullWidth
-                  label='Nome da Nova Categoria'
-                  placeholder='Digite o nome da nova categoria'
+                  label={t('adminProducts.newCategoryName')}
+                  value={formData.category}
+                  placeholder={t('adminProducts.newCategoryPlaceholder')}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                     setFormData({ ...formData, category: e.target.value })
                   }
@@ -390,7 +407,7 @@ const AdminProductsPage: React.FC = () => {
             <Grid size={{ xs: 12 }}>
               <TextField
                 fullWidth
-                label='URL da Imagem'
+                label={t('adminProducts.imageUrl')}
                 value={formData.imageUrl}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                   setFormData({ ...formData, imageUrl: e.target.value })
@@ -402,8 +419,8 @@ const AdminProductsPage: React.FC = () => {
               <Grid size={{ xs: 12 }}>
                 <Box sx={{ textAlign: 'center' }}>
                   <img
-                    src={formData.imageUrl}
-                    alt='Preview'
+                    src={optimizeImageUrl(formData.imageUrl, { width: 400 })}
+                    alt={t('adminProducts.imagePreview')}
                     style={{
                       maxWidth: '200px',
                       maxHeight: '200px',
@@ -421,7 +438,7 @@ const AdminProductsPage: React.FC = () => {
         </DialogContent>
         <DialogActions>
           <Button onClick={handleCloseDialog} startIcon={<Cancel />}>
-            Cancelar
+            {t('common.cancel')}
           </Button>
           <Button
             onClick={handleFormSubmit}
@@ -429,7 +446,7 @@ const AdminProductsPage: React.FC = () => {
             startIcon={<Save />}
             disabled={formLoading}
           >
-            {formLoading ? <CircularProgress size={20} /> : 'Salvar'}
+            {formLoading ? <CircularProgress size={20} /> : t('common.save')}
           </Button>
         </DialogActions>
       </Dialog>

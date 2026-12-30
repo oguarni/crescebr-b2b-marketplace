@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Container,
@@ -9,9 +9,7 @@ import {
   Grid,
   Button,
   IconButton,
-  TextField,
   Divider,
-  Avatar,
   Alert,
   CircularProgress,
   Chip,
@@ -32,6 +30,8 @@ import { getOrderStep } from '../utils/orderQuantity';
 import { categoryLabel } from '../utils/catalogLabels';
 import toast from 'react-hot-toast';
 import { useLanguage, useT } from '../contexts/LanguageContext';
+import { QuantityField } from '../components/QuantityField';
+import { ProductThumbnail } from '../components/ProductThumbnail';
 import { formatBRL, formatPercent } from '../utils/currency';
 import { browserLogger } from '../utils/browserLogger';
 
@@ -70,39 +70,43 @@ const QuotationRequestPage: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [priceCalculations, setPriceCalculations] = useState<QuoteComparisonResult | null>(null);
   const [isCalculating, setIsCalculating] = useState(false);
-
-  const calculateRealTimePricing = useCallback(async () => {
-    if (items.length === 0) {
-      setPriceCalculations(null);
-      return;
-    }
-
-    setIsCalculating(true);
-    try {
-      const calculationItems = items.map(item => ({
-        productId: item.productId,
-        quantity: item.quantity,
-      }));
-
-      const response = await quotationsService.calculateQuote(calculationItems);
-      setPriceCalculations(response.calculations);
-    } catch (error) {
-      browserLogger.error('Failed to calculate pricing', { error });
-    } finally {
-      setIsCalculating(false);
-    }
-  }, [items]);
+  const [pricingFailed, setPricingFailed] = useState(false);
 
   useEffect(() => {
-    calculateRealTimePricing();
-  }, [calculateRealTimePricing]);
+    // Shown prices must match the quantities beside them: the last estimate goes
+    // away as soon as they change, and an answer to an older request is ignored.
+    let current = true;
+    setPriceCalculations(null);
+    setPricingFailed(false);
+    // The pricing API needs an account; a visitor sees list prices until signing in.
+    const canPrice = items.length > 0 && isAuthenticated;
+    setIsCalculating(canPrice);
+    if (!canPrice) return;
 
-  const handleQuantityChange = (itemId: number, newQuantity: number) => {
-    if (newQuantity <= 0) {
-      removeItem(itemId);
-    } else {
-      updateQuantity(itemId, newQuantity);
-    }
+    quotationsService
+      .calculateQuote(items.map(({ productId, quantity }) => ({ productId, quantity })))
+      .then(response => {
+        if (current) setPriceCalculations(response.calculations);
+      })
+      .catch(error => {
+        browserLogger.error('Failed to calculate pricing', { error });
+        if (current) setPricingFailed(true);
+      })
+      .finally(() => {
+        if (current) setIsCalculating(false);
+      });
+
+    return () => {
+      current = false;
+    };
+  }, [items, isAuthenticated]);
+
+  const decreaseQuantity = (itemId: number, quantity: number, step: number) => {
+    const next = quantity - step;
+    // An offer can start between multiples (12 with a minimum of 10); one step
+    // down stops at the minimum, and only a step down from there removes the item.
+    if (next > 0) updateQuantity(itemId, Math.max(next, step));
+    else removeItem(itemId);
   };
 
   const getItemCalculation = (productId: number): QuoteCalculation | null => {
@@ -110,11 +114,6 @@ const QuotationRequestPage: React.FC = () => {
   };
 
   const handleSubmitQuotationRequest = async () => {
-    if (!isAuthenticated) {
-      navigate('/login', { state: { from: { pathname: '/quotation-request' } } });
-      return;
-    }
-
     if (user?.role !== 'customer') {
       toast.error(t('quotationRequest.toast.customersOnly'));
       return;
@@ -151,14 +150,14 @@ const QuotationRequestPage: React.FC = () => {
     return (
       <Container maxWidth='md'>
         <Box sx={{ textAlign: 'center', py: 8 }}>
-          <Typography variant='h4' gutterBottom>
+          <Typography variant='h4' component='h1' gutterBottom>
             {t('quotationRequest.emptyTitle')}
           </Typography>
           <Typography variant='body1' color='text.secondary' sx={{ mb: 4 }}>
             {t('quotationRequest.emptySubtitle')}
           </Typography>
           <Button variant='contained' component={Link} to='/' startIcon={<ArrowBack />}>
-            Navegar Produtos
+            {t('common.browseProducts')}
           </Button>
         </Box>
       </Container>
@@ -168,7 +167,7 @@ const QuotationRequestPage: React.FC = () => {
   return (
     <Container maxWidth='lg'>
       <Box sx={{ mb: 4 }}>
-        <Typography variant='h4' gutterBottom>
+        <Typography variant='h4' component='h1' gutterBottom>
           {t('quotationRequest.title')}
         </Typography>
         <Typography variant='body1' color='text.secondary'>
@@ -193,13 +192,12 @@ const QuotationRequestPage: React.FC = () => {
               >
                 <Typography variant='h6'>{t('quotationRequest.itemsTitle')}</Typography>
                 {priceCalculations && priceCalculations.totalSavings > 0 && (
-                  <Tooltip title='Economia total com descontos por volume'>
+                  <Tooltip title={t('quotationRequest.savingsTooltip')}>
                     <Chip
                       icon={<TrendingDown />}
-                      label={`Economia: ${new Intl.NumberFormat('pt-BR', {
-                        style: 'currency',
-                        currency: 'BRL',
-                      }).format(priceCalculations.totalSavings)}`}
+                      label={t('quotationRequest.savingsChip', {
+                        amount: formatBRL(priceCalculations.totalSavings),
+                      })}
                       color='success'
                       variant='outlined'
                     />
@@ -220,22 +218,7 @@ const QuotationRequestPage: React.FC = () => {
                         gap: { xs: 1.5, sm: 0 },
                       }}
                     >
-                      <Avatar
-                        src={item.product.imageUrl}
-                        alt={item.product.name}
-                        variant='rounded'
-                        sx={{
-                          width: { xs: 64, sm: 80 },
-                          height: { xs: 64, sm: 80 },
-                          mr: { sm: 2 },
-                        }}
-                        imgProps={{
-                          onError: (e: React.SyntheticEvent<HTMLImageElement>) => {
-                            e.currentTarget.src =
-                              'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iODAiIGhlaWdodD0iODAiIHZpZXdCb3g9IjAgMCA4MCA4MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjgwIiBoZWlnaHQ9IjgwIiBmaWxsPSIjRjVGNUY1Ii8+CjxwYXRoIGQ9Ik00MCAyNEw1NiA0MEg0OFY1NkgzMlY0MEgyNEw0MCAyNFoiIGZpbGw9IiM5MDkwOTAiLz4KPHN2Zz4K';
-                          },
-                        }}
-                      />
+                      <ProductThumbnail product={item.product} size={64} sx={{ mr: { sm: 2 } }} />
 
                       <Box sx={{ flex: { xs: '1 1 0', sm: '1 1 auto' }, minWidth: 0 }}>
                         <Typography
@@ -263,11 +246,7 @@ const QuotationRequestPage: React.FC = () => {
                           return (
                             <Box sx={{ mt: 1 }}>
                               <Typography variant='body2' color='text.secondary'>
-                                {t('quotationRequest.basePrice')}{' '}
-                                {new Intl.NumberFormat('pt-BR', {
-                                  style: 'currency',
-                                  currency: 'BRL',
-                                }).format(item.product.price)}
+                                {t('quotationRequest.basePrice')} {formatBRL(item.product.price)}
                               </Typography>
                               {calculation && (
                                 <>
@@ -282,12 +261,17 @@ const QuotationRequestPage: React.FC = () => {
                                     >
                                       <Chip
                                         icon={<TrendingDown />}
-                                        label={`${(calculation.tierDiscount * 100).toFixed(1)}% OFF`}
+                                        label={t('quotationRequest.tierDiscount', {
+                                          percent: formatPercent(
+                                            calculation.tierDiscount,
+                                            language
+                                          ),
+                                        })}
                                         color='success'
                                         size='small'
                                       />
                                       <Typography variant='caption' color='text.secondary'>
-                                        Desconto por volume
+                                        {t('quotationRequest.volumeDiscount')}
                                       </Typography>
                                     </Box>
                                   )}
@@ -297,10 +281,7 @@ const QuotationRequestPage: React.FC = () => {
                                     sx={{ fontWeight: 'bold', mt: 0.5 }}
                                   >
                                     {t('quotationRequest.unitPrice')}{' '}
-                                    {new Intl.NumberFormat('pt-BR', {
-                                      style: 'currency',
-                                      currency: 'BRL',
-                                    }).format(calculation.unitPriceAfterDiscount)}
+                                    {formatBRL(calculation.unitPriceAfterDiscount)}
                                   </Typography>
                                   <Typography
                                     variant='body2'
@@ -308,18 +289,12 @@ const QuotationRequestPage: React.FC = () => {
                                     sx={{ fontWeight: 'medium' }}
                                   >
                                     {t('quotationRequest.subtotalLabel')}{' '}
-                                    {new Intl.NumberFormat('pt-BR', {
-                                      style: 'currency',
-                                      currency: 'BRL',
-                                    }).format(calculation.subtotal)}
+                                    {formatBRL(calculation.subtotal)}
                                   </Typography>
                                   {calculation.savings > 0 && (
                                     <Typography variant='caption' color='success.main'>
                                       {t('quotationRequest.savingsLabel')}{' '}
-                                      {new Intl.NumberFormat('pt-BR', {
-                                        style: 'currency',
-                                        currency: 'BRL',
-                                      }).format(calculation.savings)}
+                                      {formatBRL(calculation.savings)}
                                     </Typography>
                                   )}
                                 </>
@@ -354,34 +329,24 @@ const QuotationRequestPage: React.FC = () => {
                         <Box sx={{ display: 'flex', alignItems: 'center', mb: { sm: 1 } }}>
                           <IconButton
                             size='small'
-                            onClick={() => handleQuantityChange(item.id, item.quantity - step)}
+                            onClick={() => decreaseQuantity(item.id, item.quantity, step)}
                             aria-label={t('quotationRequest.decreaseAria', {
                               product: item.product.name,
                             })}
                           >
                             <Remove />
                           </IconButton>
-                          <TextField
-                            size='small'
+                          <QuantityField
                             value={item.quantity}
-                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                              const qty = parseInt(e.target.value) || 0;
-                              handleQuantityChange(item.id, qty);
-                            }}
-                            sx={{ width: 72, mx: 1 }}
-                            inputProps={{
-                              min: step,
-                              step,
-                              inputMode: 'numeric',
-                              'aria-label': t('quotationRequest.quantityAria', {
-                                product: item.product.name,
-                              }),
-                              style: { textAlign: 'center' },
-                            }}
+                            step={step}
+                            label={t('quotationRequest.quantityAria', {
+                              product: item.product.name,
+                            })}
+                            onCommit={quantity => updateQuantity(item.id, quantity)}
                           />
                           <IconButton
                             size='small'
-                            onClick={() => handleQuantityChange(item.id, item.quantity + step)}
+                            onClick={() => updateQuantity(item.id, item.quantity + step)}
                             aria-label={t('quotationRequest.increaseAria', {
                               product: item.product.name,
                             })}
@@ -481,10 +446,7 @@ const QuotationRequestPage: React.FC = () => {
                         <TableRow>
                           <TableCell>{t('quotationRequest.subtotal')}</TableCell>
                           <TableCell align='right'>
-                            {new Intl.NumberFormat('pt-BR', {
-                              style: 'currency',
-                              currency: 'BRL',
-                            }).format(priceCalculations.totalSubtotal)}
+                            {formatBRL(priceCalculations.totalSubtotal)}
                           </TableCell>
                         </TableRow>
                         <TableRow>
@@ -513,10 +475,7 @@ const QuotationRequestPage: React.FC = () => {
                             </TableCell>
                             <TableCell align='right'>
                               <Typography color='success.main' fontWeight='bold'>
-                                {new Intl.NumberFormat('pt-BR', {
-                                  style: 'currency',
-                                  currency: 'BRL',
-                                }).format(priceCalculations.totalSavings)}
+                                {formatBRL(priceCalculations.totalSavings)}
                               </Typography>
                             </TableCell>
                           </TableRow>
@@ -527,10 +486,7 @@ const QuotationRequestPage: React.FC = () => {
                           </TableCell>
                           <TableCell align='right'>
                             <Typography variant='h6' color='primary.main'>
-                              {new Intl.NumberFormat('pt-BR', {
-                                style: 'currency',
-                                currency: 'BRL',
-                              }).format(priceCalculations.grandTotal)}
+                              {formatBRL(priceCalculations.grandTotal)}
                             </Typography>
                           </TableCell>
                         </TableRow>
@@ -551,19 +507,39 @@ const QuotationRequestPage: React.FC = () => {
               {!priceCalculations && items.length > 0 && (
                 <Box sx={{ py: 2 }}>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
-                    <Typography>Total de itens:</Typography>
+                    <Typography>{t('quotationRequest.totalItems')}</Typography>
                     <Typography fontWeight='medium'>{totalItems}</Typography>
                   </Box>
-                  <Typography variant='body2' color='text.secondary' sx={{ mb: 2 }}>
-                    * {t('quotationRequest.calculatingVolume')}
-                  </Typography>
+                  {isCalculating && (
+                    <Typography variant='body2' color='text.secondary' sx={{ mb: 2 }}>
+                      * {t('quotationRequest.calculatingVolume')}
+                    </Typography>
+                  )}
                 </Box>
+              )}
+
+              {pricingFailed && (
+                <Alert severity='warning'>{t('quotationDetail.pricingError')}</Alert>
               )}
 
               <Divider sx={{ my: 2 }} />
 
               {!isAuthenticated && (
-                <Alert severity='info' sx={{ mb: 2 }}>
+                <Alert
+                  severity='info'
+                  sx={{ mb: 2 }}
+                  action={
+                    <Button
+                      color='inherit'
+                      size='small'
+                      component={Link}
+                      to='/login'
+                      state={{ from: { pathname: '/quotation-request' } }}
+                    >
+                      {t('nav.login')}
+                    </Button>
+                  }
+                >
                   {t('quotationRequest.loginToSubmit')}
                 </Alert>
               )}

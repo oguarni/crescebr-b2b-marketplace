@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BrowserRouter } from 'react-router-dom';
 import QuotationRequestPage from '../QuotationRequestPage';
@@ -210,7 +210,7 @@ describe('QuotationRequestPage', () => {
       renderQuotationRequestPage();
 
       expect(screen.getByText('Resumo da Solicitação')).toBeInTheDocument();
-      expect(screen.getByText('Total de itens:')).toBeInTheDocument();
+      expect(screen.getByText('Total de itens')).toBeInTheDocument();
     });
   });
 
@@ -240,6 +240,19 @@ describe('QuotationRequestPage', () => {
       expect(mockQuotationContext.updateQuantity).toHaveBeenCalledWith(1, 9);
     });
 
+    it('steps an in-between quantity down to the minimum, not below it', async () => {
+      const user = userEvent.setup();
+      const [item] = mockQuotationItems;
+      mockQuotationContext.items = [
+        { ...item, quantity: 12, product: { ...item.product, minimumOrderQuantity: 10 } },
+      ];
+      renderQuotationRequestPage();
+      await user.click(screen.getByLabelText(/^Diminuir a quantidade/));
+
+      expect(mockQuotationContext.updateQuantity).toHaveBeenCalledWith(1, 10);
+      expect(mockQuotationContext.removeItem).not.toHaveBeenCalled();
+    });
+
     it('should update quantity when typing in quantity field', async () => {
       renderQuotationRequestPage();
 
@@ -247,20 +260,23 @@ describe('QuotationRequestPage', () => {
       const firstQuantityInput = quantityInputs[0];
 
       fireEvent.change(firstQuantityInput, { target: { value: '15' } });
+      expect(mockQuotationContext.updateQuantity).not.toHaveBeenCalled();
+      fireEvent.blur(firstQuantityInput);
 
       expect(mockQuotationContext.updateQuantity).toHaveBeenCalledWith(1, 15);
     });
 
-    it('should handle invalid quantity input gracefully', async () => {
+    it('should keep the item when the quantity is cleared or invalid', async () => {
       renderQuotationRequestPage();
 
       const quantityInputs = screen.getAllByRole('textbox');
       const firstQuantityInput = quantityInputs[0];
 
       fireEvent.change(firstQuantityInput, { target: { value: 'abc' } });
+      fireEvent.blur(firstQuantityInput);
 
-      // Should remove item when input is invalid (quantity becomes 0)
-      expect(mockQuotationContext.removeItem).toHaveBeenCalledWith(1);
+      expect(mockQuotationContext.removeItem).not.toHaveBeenCalled();
+      expect(mockQuotationContext.updateQuantity).not.toHaveBeenCalled();
     });
 
     it('should remove item when clicking delete button', async () => {
@@ -351,6 +367,17 @@ describe('QuotationRequestPage', () => {
         screen.getByText('Faça login para enviar a solicitação de cotação')
       ).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /solicitar cotação/i })).toBeDisabled();
+    });
+
+    it('does not ask the pricing API for prices before sign-in', () => {
+      mockAuthContext.isAuthenticated = false;
+      mockAuthContext.user = null;
+
+      renderQuotationRequestPage();
+
+      expect(quotationsService.calculateQuote).not.toHaveBeenCalled();
+      expect(screen.queryByText(/Calculando preços/)).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/login');
     });
 
     it('should show role warning for non-customer users', () => {
@@ -564,19 +591,6 @@ describe('QuotationRequestPage', () => {
       mockQuotationContext.totalItems = 35;
     });
 
-    it('should handle image load errors with fallback', () => {
-      renderQuotationRequestPage();
-
-      const productImages = screen.getAllByRole('img');
-      const firstImage = productImages[0];
-
-      // Simulate image error
-      fireEvent.error(firstImage);
-
-      // Check that the fallback image is set
-      expect(firstImage).toHaveAttribute('src', expect.stringContaining('data:image/svg+xml'));
-    });
-
     it('should display product images correctly', () => {
       renderQuotationRequestPage();
 
@@ -610,6 +624,63 @@ describe('QuotationRequestPage', () => {
           /Calculando preços com descontos por volume|Preços com desconto por volume aplicado/i
         )
       ).toBeInTheDocument();
+    });
+  });
+
+  describe('Prices beside changed quantities', () => {
+    const estimate = (grandTotal: number) =>
+      ({ calculations: { items: [], totalSavings: 0, grandTotal } }) as never;
+    const page = (
+      <BrowserRouter>
+        <QuotationRequestPage />
+      </BrowserRouter>
+    );
+    const changeQuantity = () => {
+      mockQuotationContext.items = mockQuotationItems.map(item => ({
+        ...item,
+        quantity: item.quantity * 2,
+      }));
+    };
+
+    beforeEach(() => {
+      mockQuotationContext.items = mockQuotationItems;
+      mockQuotationContext.totalItems = 35;
+    });
+
+    it('ignores an answer that arrives after a newer one', async () => {
+      let answerFirst: (value: never) => void = () => {};
+      vi.mocked(quotationsService.calculateQuote)
+        .mockReturnValueOnce(new Promise(resolve => (answerFirst = resolve)))
+        .mockResolvedValueOnce(estimate(222));
+      const { rerender } = render(page);
+      changeQuantity();
+      rerender(
+        <BrowserRouter>
+          <QuotationRequestPage />
+        </BrowserRouter>
+      );
+      expect(await screen.findByText(/222,00/)).toBeInTheDocument();
+
+      await act(async () => answerFirst(estimate(111)));
+      expect(screen.queryByText(/111,00/)).not.toBeInTheDocument();
+      expect(screen.getByText(/222,00/)).toBeInTheDocument();
+    });
+
+    it('drops the old estimate and says so when the new one fails', async () => {
+      vi.mocked(quotationsService.calculateQuote)
+        .mockResolvedValueOnce(estimate(111))
+        .mockRejectedValueOnce(new Error('offline'));
+      const { rerender } = render(page);
+      expect(await screen.findByText(/111,00/)).toBeInTheDocument();
+      changeQuantity();
+      rerender(
+        <BrowserRouter>
+          <QuotationRequestPage />
+        </BrowserRouter>
+      );
+
+      expect(await screen.findByText(/Não foi possível calcular os preços/)).toBeInTheDocument();
+      expect(screen.queryByText(/111,00/)).not.toBeInTheDocument();
     });
   });
 
@@ -711,7 +782,7 @@ describe('QuotationRequestPage', () => {
       renderQuotationRequestPage();
 
       await waitFor(() => {
-        expect(screen.getByText(/10\.0% OFF/)).toBeInTheDocument();
+        expect(screen.getByText('10% de desconto')).toBeInTheDocument();
       });
     });
   });

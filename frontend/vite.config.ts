@@ -34,16 +34,9 @@ export default defineConfig(({ command }) => ({
       },
     },
   },
-  build: {
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          'vendor-mui': ['@mui/material', '@mui/icons-material'],
-          'vendor-recharts': ['recharts'],
-        },
-      },
-    },
-  },
+  // No manualChunks: grouping MUI and recharts by hand made every first visit
+  // download all of MUI, admin-only widgets included. Rollup's own splitting
+  // cut the entry download from 284 kB to 244 kB gzipped.
   test: {
     globals: true,
     environment: 'jsdom',

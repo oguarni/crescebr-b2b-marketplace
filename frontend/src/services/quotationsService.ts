@@ -41,7 +41,7 @@ export interface SupplierQuote {
     tax: number;
     total: number;
     savings: number;
-    appliedTier: Record<string, unknown> | null;
+    appliedTier: { minQuantity: number; maxQuantity: number | null; discount: number } | null;
   } | null;
   error?: string;
 }
@@ -129,7 +129,9 @@ class QuotationsService {
   }
 
   async getQuotationById(id: number): Promise<Quotation> {
-    const response = await apiService.get<ApiResponse<Quotation>>(`/quotations/${id}`);
+    const response = await apiService.get<ApiResponse<Quotation>>(`/quotations/${id}`, {
+      handlesErrors: true,
+    });
 
     if (!response.success || !response.data) {
       throw new Error(response.error || 'Failed to fetch quotation');
@@ -153,7 +155,8 @@ class QuotationsService {
 
     const response = await apiService.post<ApiResponse<CalculateQuoteResponse>>(
       '/quotations/calculate',
-      requestData
+      requestData,
+      { handlesErrors: true }
     );
 
     if (!response.success || !response.data) {
@@ -223,7 +226,8 @@ class QuotationsService {
   ): Promise<CompareSupplierQuotesResponse> {
     const response = await apiService.post<ApiResponse<CompareSupplierQuotesResponse>>(
       '/quotations/compare-suppliers',
-      requestData
+      requestData,
+      { handlesErrors: true }
     );
 
     if (!response.success || !response.data) {

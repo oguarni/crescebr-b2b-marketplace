@@ -540,7 +540,7 @@ describe('AdminProductsPage', () => {
 
       // Check if preview image appears
       await waitFor(() => {
-        const previewImage = screen.getByAltText('Preview');
+        const previewImage = screen.getByAltText('Prévia da imagem');
         expect(previewImage).toBeInTheDocument();
         expect(previewImage).toHaveAttribute('src', 'https://example.com/test.jpg');
       });
@@ -618,13 +618,25 @@ describe('AdminProductsPage', () => {
 
       await waitFor(() => {
         expect(screen.getByRole('dialog')).toBeInTheDocument();
-        expect(screen.getByAltText('Preview')).toBeInTheDocument();
+        expect(screen.getByAltText('Prévia da imagem')).toBeInTheDocument();
       });
 
-      const previewImg = screen.getByAltText('Preview');
+      const previewImg = screen.getByAltText('Prévia da imagem');
       fireEvent.error(previewImg);
       // onError handler hides the image
       expect(previewImg.style.display).toBe('none');
+    });
+
+    it.each(['__new__', '-1', 'new'])('selects a stored category named "%s"', async name => {
+      vi.mocked(productsService.getCategories).mockResolvedValue([name]);
+      const user = userEvent.setup();
+      await renderAdminProductsPage();
+      await user.click(await screen.findByRole('button', { name: /novo produto/i }));
+      await user.click(screen.getByRole('combobox'));
+      await user.click(await screen.findByRole('option', { name }));
+
+      expect(screen.getByRole('combobox')).toHaveTextContent(name);
+      expect(screen.queryByLabelText(/nome da nova categoria/i)).not.toBeInTheDocument();
     });
 
     it('should handle new category creation', async () => {
@@ -653,6 +665,23 @@ describe('AdminProductsPage', () => {
       await waitFor(() => {
         expect(screen.getByLabelText(/nome da nova categoria/i)).toBeInTheDocument();
       });
+
+      // The field used to disappear after the first letter.
+      await user.type(screen.getByLabelText(/nome da nova categoria/i), 'Tubos');
+      expect(screen.getByLabelText(/nome da nova categoria/i)).toHaveValue('Tubos');
+
+      fireEvent.change(screen.getByLabelText(/nome do produto/i), { target: { value: 'Tubo' } });
+      fireEvent.change(screen.getByLabelText(/^descrição/i), { target: { value: 'PVC' } });
+      fireEvent.change(screen.getByLabelText(/^preço/i), { target: { value: '10' } });
+      fireEvent.change(screen.getByLabelText(/url da imagem/i), {
+        target: { value: 'https://example.com/tubo.jpg' },
+      });
+      await user.click(screen.getByRole('button', { name: 'Salvar' }));
+      await waitFor(() =>
+        expect(productsService.createProduct).toHaveBeenCalledWith(
+          expect.objectContaining({ name: 'Tubo', category: 'Tubos' })
+        )
+      );
     });
   });
 });

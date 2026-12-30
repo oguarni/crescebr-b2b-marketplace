@@ -21,7 +21,7 @@ interface QuotationRequestState {
 }
 
 type QuotationRequestAction =
-  | { type: 'ADD_ITEM'; payload: Product }
+  | { type: 'ADD_ITEM'; payload: { product: Product; quantity: number } }
   | { type: 'REMOVE_ITEM'; payload: number }
   | { type: 'UPDATE_QUANTITY'; payload: { id: number; quantity: number } }
   | { type: 'CLEAR_REQUEST' }
@@ -29,6 +29,7 @@ type QuotationRequestAction =
   | { type: 'LOAD_REQUEST'; payload: QuotationRequestItem[] };
 
 interface QuotationRequestContextType extends QuotationRequestState {
+  /** Adds the product, one minimum order quantity by default or exactly `quantity` units. */
   addItem: (product: Product, quantity?: number) => void;
   removeItem: (itemId: number) => void;
   updateQuantity: (itemId: number, quantity: number) => void;
@@ -49,30 +50,27 @@ const quotationRequestReducer = (
 ): QuotationRequestState => {
   switch (action.type) {
     case 'ADD_ITEM': {
-      // Quantities move in whole multiples of the product's minimum order
-      // quantity (MOQ). A new line starts at the MOQ and each repeat add bumps
-      // it by another MOQ, so a product with an MOQ of 10 goes 10 → 20 → 30.
-      const step = getOrderStep(action.payload);
-      const existingItem = state.items.find(item => item.productId === action.payload.id);
+      const { product, quantity } = action.payload;
+      const existingItem = state.items.find(item => item.productId === product.id);
       let newItems: QuotationRequestItem[];
 
       if (existingItem) {
         newItems = state.items.map(item =>
-          item.productId === action.payload.id
+          item.productId === product.id
             ? {
                 ...item,
-                quantity: item.quantity + step,
-                totalPrice: (item.quantity + step) * action.payload.price,
+                quantity: item.quantity + quantity,
+                totalPrice: (item.quantity + quantity) * product.price,
               }
             : item
         );
       } else {
         const newItem: QuotationRequestItem = {
           id: Date.now(), // Simple ID generation
-          productId: action.payload.id,
-          product: action.payload,
-          quantity: step,
-          totalPrice: step * action.payload.price,
+          productId: product.id,
+          product,
+          quantity,
+          totalPrice: quantity * product.price,
         };
         newItems = [...state.items, newItem];
       }
@@ -178,10 +176,10 @@ export const QuotationRequestProvider: React.FC<{ children: React.ReactNode }> =
     localStorage.setItem('crescebr_quotation_request', JSON.stringify(state.items));
   }, [state.items]);
 
-  const addItem = (product: Product, quantity: number = 1): void => {
-    for (let i = 0; i < quantity; i++) {
-      dispatch({ type: 'ADD_ITEM', payload: product });
-    }
+  // Quantities start at the product's minimum order quantity (MOQ) and each
+  // repeat add bumps them by another MOQ, so an MOQ of 10 goes 10 → 20 → 30.
+  const addItem = (product: Product, quantity: number = getOrderStep(product)): void => {
+    dispatch({ type: 'ADD_ITEM', payload: { product, quantity } });
     toast.success(t('quotationRequestToast.added', { product: product.name }));
   };
 

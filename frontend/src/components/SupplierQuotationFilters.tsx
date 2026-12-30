@@ -104,8 +104,9 @@ export const SupplierQuotationFilters: React.FC<SupplierQuotationFiltersProps> =
           {SELECT_FILTERS.map(spec => (
             <Grid size={{ xs: 12, sm: 4, md: 2 }} key={spec.field}>
               <FormControl fullWidth>
-                <InputLabel>{t(spec.labelKey)}</InputLabel>
+                <InputLabel id={`quotation-filter-${spec.field}`}>{t(spec.labelKey)}</InputLabel>
                 <Select
+                  labelId={`quotation-filter-${spec.field}`}
                   value={filters[spec.field]}
                   label={t(spec.labelKey)}
                   onChange={e => onChange(spec.field, e.target.value)}

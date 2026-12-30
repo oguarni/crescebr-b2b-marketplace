@@ -11,7 +11,7 @@ import type { Translate } from '../contexts/LanguageContext';
 
 export type OrderStatus = Order['status'];
 
-const ORDER_STATUSES: readonly OrderStatus[] = [
+export const ORDER_STATUSES: readonly OrderStatus[] = [
   'pending',
   'processing',
   'shipped',

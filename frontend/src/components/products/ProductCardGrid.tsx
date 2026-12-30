@@ -13,6 +13,8 @@ import { Delete, Edit } from '@mui/icons-material';
 import type { Product } from '@shared/types';
 import { useT } from '../../contexts/LanguageContext';
 import { formatBRL } from '../../utils/currency';
+import { optimizeImageUrl } from '../../utils/imageUrl';
+import { PRODUCT_PLACEHOLDER_IMAGE, showPlaceholderOnError } from '../../utils/productDisplay';
 import { ProductAvailabilityChip } from './ProductAvailabilityChip';
 
 interface ProductCardGridProps {
@@ -20,8 +22,6 @@ interface ProductCardGridProps {
   onEdit: (product: Product) => void;
   onDelete: (productId: number) => void;
 }
-
-export const PRODUCT_IMAGE_FALLBACK = '/placeholder-product.jpg';
 
 /**
  * Card view of the catalogue, one tile per product.
@@ -40,8 +40,10 @@ export const ProductCardGrid: React.FC<ProductCardGridProps> = ({ products, onEd
             <CardMedia
               component='img'
               height='200'
-              image={product.imageUrl || PRODUCT_IMAGE_FALLBACK}
+              image={optimizeImageUrl(product.imageUrl) || PRODUCT_PLACEHOLDER_IMAGE}
               alt={product.name}
+              loading='lazy'
+              onError={showPlaceholderOnError}
             />
             <CardContent>
               <Typography variant='h6' noWrap title={product.name}>

@@ -230,7 +230,7 @@ describe('SupplierDashboardPage', () => {
   it('links each queued quotation to its detail page', async () => {
     renderPage();
 
-    const link = await screen.findByRole('link', { name: /Abrir cotação #QT-1 de Buyer Corp/ });
+    const link = await screen.findByRole('link', { name: /Abrir cotação #1 de Buyer Corp/ });
     expect(link).toHaveAttribute('href', '/supplier/quotations/1');
     expect(screen.getByRole('link', { name: 'Ver todas' })).toHaveAttribute(
       'href',

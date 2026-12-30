@@ -4,8 +4,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import AdminTransactionMonitoringPage from '../AdminTransactionMonitoringPage';
 
 vi.mock('recharts', () => ({
-  LineChart: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid='line-chart'>{children}</div>
+  LineChart: ({ children, data }: { children: React.ReactNode; data: unknown }) => (
+    <div data-testid='line-chart' data-points={JSON.stringify(data)}>
+      {children}
+    </div>
   ),
   Line: () => <div />,
   XAxis: () => <div />,
@@ -105,6 +107,8 @@ describe('AdminTransactionMonitoringPage', () => {
     expect(screen.getByText('Valor Médio do Pedido')).toBeInTheDocument();
     expect(screen.getByText('Taxa de Conclusão')).toBeInTheDocument();
     expect(screen.getByText('2')).toBeInTheDocument(); // totalOrders
+    // No growth figure: /admin/transactions returns no earlier period to compare with.
+    expect(screen.queryByText(/^\+[\d.,]+%$/)).not.toBeInTheDocument();
   });
 
   it('renders line chart and pie chart', async () => {
@@ -115,6 +119,24 @@ describe('AdminTransactionMonitoringPage', () => {
       expect(screen.getByTestId('line-chart')).toBeInTheDocument();
     });
     expect(screen.getByTestId('pie-chart')).toBeInTheDocument();
+  });
+
+  it('adds up decimals that PostgreSQL sends as text', async () => {
+    const createdAt = new Date().toISOString();
+    mockAdminRequest.mockResolvedValue({
+      data: {
+        ...mockTransactionData,
+        orders: ['10.00', '20.00'].map((totalAmount, index) => ({
+          ...mockTransactionData.orders[index],
+          totalAmount,
+          createdAt,
+        })),
+      },
+    });
+    render(<AdminTransactionMonitoringPage />);
+
+    const points = JSON.parse((await screen.findByTestId('line-chart')).dataset.points!);
+    expect(points.at(-1)).toMatchObject({ revenue: 30, orders: 2 });
   });
 
   it('displays transactions table with order data', async () => {
@@ -147,7 +169,7 @@ describe('AdminTransactionMonitoringPage', () => {
     });
     expect(screen.getByLabelText('Data Inicial')).toBeInTheDocument();
     expect(screen.getByLabelText('Data Final')).toBeInTheDocument();
-    expect(screen.getByText('Aplicar Filtros')).toBeInTheDocument();
+    expect(screen.getByLabelText('Status')).toBeInTheDocument();
   });
 
   it('calls loadTransactionData again when refresh button is clicked', async () => {
@@ -236,33 +258,32 @@ describe('AdminTransactionMonitoringPage', () => {
   it('exports data when Exportar button is clicked', async () => {
     mockAdminRequest.mockResolvedValue({ data: mockTransactionData });
 
-    const mockUrl = 'blob:mock-url';
-    const mockClick = vi.fn();
-    const mockCreateObjectURL = vi.fn().mockReturnValue(mockUrl);
-    const mockRevokeObjectURL = vi.fn();
-
-    global.URL.createObjectURL = mockCreateObjectURL;
-    global.URL.revokeObjectURL = mockRevokeObjectURL;
+    let exported: Blob | undefined;
+    global.URL.createObjectURL = vi.fn((blob: Blob) => {
+      exported = blob;
+      return 'blob:mock-url';
+    });
+    global.URL.revokeObjectURL = vi.fn();
+    const click = vi
+      .spyOn(window.HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {});
 
     render(<AdminTransactionMonitoringPage />);
+    fireEvent.click(await screen.findByText('Exportar'));
 
-    await waitFor(() => {
-      expect(screen.getByText('Exportar')).toBeInTheDocument();
+    expect(click).toHaveBeenCalled();
+    expect(global.URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock-url');
+    const csv = await new Promise<string>(resolve => {
+      const reader = new window.FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsText(exported!);
     });
-
-    // Mock createElement after render so React's internal calls are not affected
-    const mockCreateElement = vi.spyOn(document, 'createElement').mockImplementationOnce(() => {
-      // eslint-disable-next-line no-undef
-      return { href: '', download: '', click: mockClick } as unknown as HTMLAnchorElement;
-    });
-
-    fireEvent.click(screen.getByText('Exportar'));
-
-    expect(mockCreateObjectURL).toHaveBeenCalled();
-    expect(mockClick).toHaveBeenCalled();
-    expect(mockRevokeObjectURL).toHaveBeenCalledWith(mockUrl);
-
-    mockCreateElement.mockRestore();
+    const [header, firstRow] = csv.replace(/^\uFEFF/, '').split('\n');
+    expect(header).toMatch(/^"ID do Pedido","Empresa","Status","Valor Total"/);
+    expect(firstRow).toMatch(
+      /^"abc12345-6789-0000-1111-222233334444","Buyer Corp","Entregue","5000"/
+    );
+    click.mockRestore();
   });
 
   it('shows empty state when no orders', async () => {
@@ -287,11 +308,11 @@ describe('AdminTransactionMonitoringPage', () => {
     const statusSelect = screen.getByRole('combobox');
     fireEvent.mouseDown(statusSelect);
 
-    const processingOption = await screen.findByRole('option', { name: 'Processando' });
+    const processingOption = await screen.findByRole('option', { name: 'Em processamento' });
     fireEvent.click(processingOption);
 
-    // Verify the select now shows the selected value (Processando not already in table)
-    expect(screen.getAllByText('Processando').length).toBeGreaterThan(0);
+    // Verify the select now shows the selected value (Em processamento not already in table)
+    expect(screen.getAllByText('Em processamento').length).toBeGreaterThan(0);
   });
 
   it('changes date range filter inputs', async () => {
@@ -324,7 +345,7 @@ describe('AdminTransactionMonitoringPage', () => {
     render(<AdminTransactionMonitoringPage />);
 
     await waitFor(() => {
-      expect(screen.getByText('Processando')).toBeInTheDocument();
+      expect(screen.getByText('Em processamento')).toBeInTheDocument();
       expect(screen.getByText('Enviado')).toBeInTheDocument();
     });
   });

@@ -23,6 +23,9 @@ const theme = createTheme({
       dark: '#047048',
       contrastText: '#ffffff',
     },
+    // Dark enough for white text at 4.5:1 (WCAG AA); MUI's defaults reach 3.1 and 3.9.
+    warning: { main: '#b45309' },
+    info: { main: '#0369a1' },
     background: {
       default: '#f7f8fa',
       paper: '#ffffff',
@@ -101,6 +104,13 @@ const theme = createTheme({
           color: '#16191f',
           borderBottom: '1px solid #e3e6eb',
         },
+      },
+    },
+    // Variants set the look, not the outline: MUI renders subtitles as <h6> and
+    // card titles as <h6>, which made headings jump from level 1 to level 6.
+    MuiTypography: {
+      defaultProps: {
+        variantMapping: { h4: 'h2', h5: 'h2', h6: 'h2', subtitle1: 'p', subtitle2: 'p' },
       },
     },
     MuiButton: {

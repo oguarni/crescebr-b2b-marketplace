@@ -40,9 +40,7 @@ describe('QuotationRepository', () => {
       const mockQuotation = {
         id: 1,
         status: 'pending',
-        items: [
-          { id: 1, productId: 1, quantity: 10 }
-        ]
+        items: [{ id: 1, productId: 1, quantity: 10 }],
       };
       (Quotation.findByPk as jest.Mock).mockResolvedValue(mockQuotation);
 
@@ -67,7 +65,7 @@ describe('QuotationRepository', () => {
         id: 1,
         status: 'pending',
         items: [{ id: 1, productId: 1, quantity: 10 }],
-        user: { id: 1, email: 'test@example.com', role: 'customer' }
+        user: { id: 1, email: 'test@example.com', role: 'customer' },
       };
       (Quotation.findByPk as jest.Mock).mockResolvedValue(mockQuotation);
 
@@ -90,6 +88,7 @@ describe('QuotationRepository', () => {
               'cpf',
               'address',
               'role',
+              'status',
               'companyName',
               'corporateName',
               'cnpj',
@@ -141,14 +140,14 @@ describe('QuotationRepository', () => {
           companyId: 1,
           status: 'pending',
           items: [],
-          user: { id: 1, email: 'test@example.com' }
+          user: { id: 1, email: 'test@example.com' },
         },
         {
           id: 2,
           companyId: 2,
           status: 'processed',
           items: [],
-          user: { id: 2, email: 'test2@example.com' }
+          user: { id: 2, email: 'test2@example.com' },
         },
       ];
       (Quotation.findAll as jest.Mock).mockResolvedValue(mockQuotations);
@@ -172,6 +171,7 @@ describe('QuotationRepository', () => {
               'cpf',
               'address',
               'role',
+              'status',
               'companyName',
               'corporateName',
               'cnpj',
@@ -283,7 +283,9 @@ describe('QuotationRepository', () => {
         id: 1,
         status: 'pending',
         adminNotes: null,
-        update: jest.fn().mockResolvedValue({ id: 1, status: 'pending', adminNotes: 'Needs review' }),
+        update: jest
+          .fn()
+          .mockResolvedValue({ id: 1, status: 'pending', adminNotes: 'Needs review' }),
       };
 
       const updateData = { adminNotes: 'Needs review' };
@@ -300,13 +302,13 @@ describe('QuotationRepository', () => {
         update: jest.fn().mockResolvedValue({
           id: 1,
           status: 'rejected',
-          adminNotes: 'Insufficient information'
+          adminNotes: 'Insufficient information',
         }),
       };
 
       const updateData = {
         status: 'rejected' as const,
-        adminNotes: 'Insufficient information'
+        adminNotes: 'Insufficient information',
       };
       await quotationRepository.update(mockQuotation as any, updateData);
 

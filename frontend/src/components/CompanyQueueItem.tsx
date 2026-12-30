@@ -2,7 +2,8 @@ import React from 'react';
 import { Box, Chip, IconButton, Typography } from '@mui/material';
 import { Check, CheckCircle, Close, Visibility, Warning } from '@mui/icons-material';
 import { useT } from '../contexts/LanguageContext';
-import { formatVerificationDate, type Company } from '../utils/companyVerification';
+import { useDateFormat } from '../hooks/useDateFormat';
+import { type Company } from '../utils/companyVerification';
 
 interface CompanyQueueItemProps {
   company: Company;
@@ -41,6 +42,7 @@ export const CompanyQueueItem: React.FC<CompanyQueueItemProps> = ({
   onViewDetails,
 }) => {
   const t = useT();
+  const formatDate = useDateFormat();
   const isPending = company.status === 'pending';
 
   return (
@@ -101,7 +103,7 @@ export const CompanyQueueItem: React.FC<CompanyQueueItemProps> = ({
         </Box>
         {/* Date only: the queue is scanned by age, and the time would crowd the row. */}
         <Chip
-          label={formatVerificationDate(company.createdAt).split(',')[0]}
+          label={formatDate.date(company.createdAt)}
           size='small'
           sx={{ bgcolor: 'action.hover', color: 'text.secondary', height: 20, fontSize: '0.65rem' }}
         />
@@ -141,9 +143,9 @@ export const CompanyQueueItem: React.FC<CompanyQueueItemProps> = ({
                 aria-label={`${t('companyVerification.reject')} ${company.companyName}`}
                 sx={{
                   ...ACTION_BUTTON_SX,
-                  bgcolor: 'error.light',
-                  color: 'error.main',
-                  '&:hover': { bgcolor: 'error.main', color: 'white' },
+                  bgcolor: 'error.main',
+                  color: 'error.contrastText',
+                  '&:hover': { bgcolor: 'error.dark' },
                 }}
                 onClick={() => onReject(company)}
               >
@@ -154,9 +156,9 @@ export const CompanyQueueItem: React.FC<CompanyQueueItemProps> = ({
                 aria-label={`${t('companyVerification.approve')} ${company.companyName}`}
                 sx={{
                   ...ACTION_BUTTON_SX,
-                  bgcolor: 'success.light',
-                  color: 'success.main',
-                  '&:hover': { bgcolor: 'success.main', color: 'white' },
+                  bgcolor: 'success.main',
+                  color: 'success.contrastText',
+                  '&:hover': { bgcolor: 'success.dark' },
                 }}
                 onClick={() => onApprove(company)}
               >

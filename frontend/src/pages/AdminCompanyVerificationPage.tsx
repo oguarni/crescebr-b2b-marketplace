@@ -15,7 +15,6 @@ import {
 import { Refresh, Search } from '@mui/icons-material';
 import { useT } from '../contexts/LanguageContext';
 import { useCompanyVerificationQueue } from '../hooks/useCompanyVerificationQueue';
-import { CompanyVerificationStats } from '../components/CompanyVerificationStats';
 import { CompanyQueueItem } from '../components/CompanyQueueItem';
 import { CompanyDetailsDialog } from '../components/CompanyDetailsDialog';
 import { CompanyVerificationDialog } from '../components/CompanyVerificationDialog';
@@ -115,8 +114,6 @@ const AdminCompanyVerificationPage: React.FC = () => {
         </Alert>
       )}
 
-      {queue && <CompanyVerificationStats />}
-
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <Typography
@@ -125,11 +122,15 @@ const AdminCompanyVerificationPage: React.FC = () => {
           >
             {t('companyVerification.queueTitle')}
             <Chip
-              label={t('companyVerification.companyCount', { count: queue?.totalCount || 0 })}
+              label={
+                queue?.totalCount === 1
+                  ? t('companyVerification.companyCountOne')
+                  : t('companyVerification.companyCount', { count: queue?.totalCount || 0 })
+              }
               size='small'
               sx={{
-                bgcolor: 'primary.light',
-                color: 'primary.main',
+                bgcolor: 'primary.main',
+                color: 'primary.contrastText',
                 fontWeight: 'bold',
                 height: 20,
                 fontSize: '0.75rem',

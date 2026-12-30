@@ -12,19 +12,19 @@ import {
   Badge,
   Pagination,
 } from '@mui/material';
-import { Search, Tune, ShoppingBagOutlined, AdminPanelSettings } from '@mui/icons-material';
+import { Search, Tune, AdminPanelSettings } from '@mui/icons-material';
 
 import { Product } from '@shared/types';
 import { productsService } from '../services/productsService';
 import ProductCard from '../components/ProductCard';
 import CatalogFilterDrawer, { CATALOG_FILTERS_ID } from '../components/catalog/CatalogFilterDrawer';
 import CatalogResultsBar from '../components/catalog/CatalogResultsBar';
-import { useCart } from '../contexts/CartContext';
 import { useQuotationRequest } from '../contexts/QuotationContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useT } from '../contexts/LanguageContext';
 import { useNavigate } from 'react-router-dom';
 import { browserLogger } from '../utils/browserLogger';
+import { BELOW_APP_BAR } from '../utils/stickyOffset';
 import {
   DEFAULT_CATALOG_FILTERS,
   getActiveFilters,
@@ -38,6 +38,16 @@ const PAGE_SIZE = 12;
 
 /** Selected-category value of the "all products" chip; never sent to the API. */
 const ALL_CATEGORIES = '';
+
+/** Read by screen readers only: the catalog's design has no visible page title. */
+const VISUALLY_HIDDEN = {
+  position: 'absolute',
+  width: '1px',
+  height: '1px',
+  overflow: 'hidden',
+  clipPath: 'inset(50%)',
+  whiteSpace: 'nowrap',
+} as const;
 
 const HomePage: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
@@ -59,7 +69,6 @@ const HomePage: React.FC = () => {
   const [filters, setFilters] = useState<CatalogFilters>(DEFAULT_CATALOG_FILTERS);
   const [allSpecs, setAllSpecs] = useState<Record<string, string[]>>({});
 
-  const { items: cartItems } = useCart();
   const { addItem: addToQuotationRequest } = useQuotationRequest();
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const t = useT();
@@ -265,6 +274,8 @@ const HomePage: React.FC = () => {
   return (
     <Box
       sx={{
+        // Cancels Layout's top padding, so the sticky header starts at the app bar.
+        mt: -3,
         minHeight: '100vh',
         bgcolor: 'background.default',
         pb: 2,
@@ -272,17 +283,16 @@ const HomePage: React.FC = () => {
         flexDirection: 'column',
       }}
     >
+      <Typography component='h1' sx={VISUALLY_HIDDEN}>
+        {t('home.catalog')}
+      </Typography>
+
       {/* Header */}
       <Box
         component='header'
         sx={{
           position: 'sticky',
-          // The Navbar AppBar above is sticky as well. At top: 0 this header
-          // slid underneath it once the page scrolled, taking the search box
-          // and the filter button out of reach. These offsets are the AppBar
-          // height: MUI's toolbar heights plus the 1px border from theme.ts.
-          top: { xs: 57, sm: 65 },
-          '@media (max-width: 599.95px) and (orientation: landscape)': { top: 49 },
+          ...BELOW_APP_BAR,
           zIndex: 40,
           bgcolor: 'background.paper',
           borderBottom: 1,
@@ -355,19 +365,6 @@ const HomePage: React.FC = () => {
               />
             </Badge>
           </IconButton>
-          <IconButton
-            onClick={() => navigate('/cart')}
-            aria-label={t('home.cartAria')}
-            sx={{ bgcolor: 'grey.100', borderRadius: 2, p: 1, '&:hover': { bgcolor: 'grey.200' } }}
-          >
-            <Badge
-              badgeContent={cartItems.length}
-              color='error'
-              sx={{ '& .MuiBadge-badge': { fontSize: '0.75rem', height: 18, minWidth: 18 } }}
-            >
-              <ShoppingBagOutlined sx={{ fontSize: 20, color: 'text.secondary' }} />
-            </Badge>
-          </IconButton>
         </Box>
 
         {/* Categories Scroller. Chips show a translated label; the stored
@@ -429,7 +426,7 @@ const HomePage: React.FC = () => {
       />
 
       {/* Main Content Area */}
-      <Box component='main' sx={{ p: { xs: 1.5, sm: 2 }, flex: 1 }}>
+      <Box sx={{ p: { xs: 1.5, sm: 2 }, flex: 1 }}>
         {loadFailed ? (
           <Alert severity='error' sx={{ mb: 2 }}>
             {t('home.loadError')}

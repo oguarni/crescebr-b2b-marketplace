@@ -23,12 +23,13 @@ import {
   LocalShipping,
   ArrowForward,
   LocationOn,
-  Check,
 } from '@mui/icons-material';
 import { ordersService } from '../services/ordersService';
 import { useAuth } from '../contexts/AuthContext';
-import { useLanguage, useT } from '../contexts/LanguageContext';
-import { formatPercent } from '../utils/currency';
+import { useLanguage } from '../contexts/LanguageContext';
+import { formatBRL, formatPercent } from '../utils/currency';
+import { getStatusColor, translateStatus } from '../utils/quotationStatus';
+import { BELOW_APP_BAR } from '../utils/stickyOffset';
 import { useQuotation, useQuoteCalculation } from '../hooks';
 import toast from 'react-hot-toast';
 
@@ -37,8 +38,7 @@ const QuotationDetailPage: React.FC = () => {
   const [creatingOrder, setCreatingOrder] = useState(false);
   const { user } = useAuth();
   const navigate = useNavigate();
-  const t = useT();
-  const { language } = useLanguage();
+  const { t, language } = useLanguage();
   const { quotation, loading, error } = useQuotation(parseInt(id ?? '0'));
   const {
     calculation,
@@ -57,13 +57,6 @@ const QuotationDetailPage: React.FC = () => {
     ).catch(() => undefined);
   }, [quotation, calculate, reset]);
 
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-    }).format(price);
-  };
-
   const calculations = calculation?.calculations;
   // I hide results from an earlier quotation until the current inputs match.
   const aligned =
@@ -78,7 +71,7 @@ const QuotationDetailPage: React.FC = () => {
   const renderAmount = (amount: number | undefined) => {
     if (pricingError) return '—';
     if (!pricing) return <CircularProgress size={16} />;
-    return amount === undefined ? '—' : formatPrice(amount);
+    return amount === undefined ? '—' : formatBRL(amount);
   };
 
   const isAdmin = user?.role === 'admin';
@@ -115,6 +108,8 @@ const QuotationDetailPage: React.FC = () => {
     }
   };
 
+  const company = quotation?.company || quotation?.user;
+
   if (loading) {
     return (
       <Box
@@ -129,7 +124,7 @@ const QuotationDetailPage: React.FC = () => {
     return (
       <Box sx={{ textAlign: 'center', py: 8, px: 2 }}>
         <Alert severity='error' sx={{ mb: 4, maxWidth: 400, mx: 'auto' }}>
-          {error || t('quotationDetail.notFound')}
+          {t('quotationDetail.notFound')}
         </Alert>
         <Button variant='contained' component={Link} to='/' startIcon={<ArrowBack />}>
           {t('quotationDetail.backHome')}
@@ -141,6 +136,8 @@ const QuotationDetailPage: React.FC = () => {
   return (
     <Box
       sx={{
+        // Cancels Layout's top padding, so the sticky header starts at the app bar.
+        mt: -3,
         minHeight: '100vh',
         display: 'flex',
         flexDirection: 'column',
@@ -152,7 +149,7 @@ const QuotationDetailPage: React.FC = () => {
         component='header'
         sx={{
           position: 'sticky',
-          top: 0,
+          ...BELOW_APP_BAR,
           zIndex: 30,
           bgcolor: 'background.paper',
           borderBottom: 1,
@@ -174,121 +171,30 @@ const QuotationDetailPage: React.FC = () => {
               component={Link}
               to={backTo}
               edge='start'
+              aria-label={t('common.back')}
               sx={{ '&:hover': { bgcolor: 'action.hover' } }}
             >
               <ArrowBack />
             </IconButton>
             <Typography
               variant='h6'
+              component='h1'
               noWrap
               sx={{ fontWeight: 500, color: 'text.primary', fontSize: '1.125rem' }}
             >
               {t('quotationDetail.title', { id: String(quotation.id) })}
             </Typography>
           </Box>
-        </Box>
-
-        {/* Progress Stepper */}
-        <Box sx={{ px: 2, pb: 1.5, pt: 0.5 }}>
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              fontSize: '0.75rem',
-              fontWeight: 500,
-              color: 'text.secondary',
-            }}
-          >
-            <Box
-              sx={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 0.5,
-                opacity: 0.6,
-              }}
-            >
-              <Box
-                sx={{
-                  width: 24,
-                  height: 24,
-                  borderRadius: '50%',
-                  bgcolor: 'success.light',
-                  color: 'success.dark',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Check fontSize='small' />
-              </Box>
-              <Typography variant='caption'>{t('quotationDetail.stepSelectItems')}</Typography>
-            </Box>
-
-            <Box sx={{ flex: 1, height: 1, bgcolor: 'divider', mx: 2, mt: -2 }} />
-
-            <Box
-              sx={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 0.5,
-                color: 'primary.main',
-              }}
-            >
-              <Box
-                sx={{
-                  width: 24,
-                  height: 24,
-                  borderRadius: '50%',
-                  bgcolor: 'primary.main',
-                  color: 'primary.contrastText',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: 2,
-                }}
-              >
-                2
-              </Box>
-              <Typography variant='caption'>{t('quotationDetail.stepReviewPricing')}</Typography>
-            </Box>
-
-            <Box sx={{ flex: 1, height: 1, bgcolor: 'divider', mx: 2, mt: -2 }} />
-
-            <Box
-              sx={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 0.5,
-                opacity: 0.6,
-              }}
-            >
-              <Box
-                sx={{
-                  width: 24,
-                  height: 24,
-                  borderRadius: '50%',
-                  border: 1,
-                  borderColor: 'divider',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                3
-              </Box>
-              <Typography variant='caption'>{t('quotationDetail.stepConfirm')}</Typography>
-            </Box>
-          </Box>
+          <Chip
+            label={translateStatus(t, quotation.status)}
+            color={getStatusColor(quotation.status)}
+            size='small'
+          />
         </Box>
       </Box>
 
       {/* Main Content */}
       <Box
-        component='main'
         sx={{
           flex: 1,
           overflowY: 'auto',
@@ -340,35 +246,36 @@ const QuotationDetailPage: React.FC = () => {
                   noWrap
                   sx={{ fontWeight: 500, color: 'text.primary' }}
                 >
-                  {(quotation.company || quotation.user)?.companyName ||
-                    t('quotationDetail.unknownCompany')}
+                  {company?.companyName || t('quotationDetail.unknownCompany')}
                 </Typography>
-                <Chip
-                  label={t('quotationDetail.verified')}
-                  size='small'
-                  sx={{
-                    height: 20,
-                    fontSize: '0.75rem',
-                    bgcolor: '#d1fae5',
-                    color: '#065f46',
-                    fontWeight: 500,
-                    borderRadius: 1,
-                  }}
-                />
+                {company?.status === 'approved' && (
+                  <Chip
+                    label={t('quotationDetail.verified')}
+                    size='small'
+                    sx={{
+                      height: 20,
+                      fontSize: '0.75rem',
+                      bgcolor: '#d1fae5',
+                      color: '#065f46',
+                      fontWeight: 500,
+                      borderRadius: 1,
+                    }}
+                  />
+                )}
               </Box>
               <Typography
                 variant='caption'
                 color='text.secondary'
                 sx={{ display: 'block', mb: 0.5 }}
               >
-                CNPJ: {(quotation.company || quotation.user)?.cnpj || 'N/A'}
+                CNPJ: {company?.cnpj || t('common.notAvailable')}
               </Typography>
               <Box
                 sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: 'text.secondary' }}
               >
                 <LocationOn sx={{ fontSize: 14 }} />
                 <Typography variant='caption'>
-                  {(quotation.company || quotation.user)?.address || 'N/A'}
+                  {company?.address || t('common.notAvailable')}
                 </Typography>
               </Box>
             </Box>
@@ -445,7 +352,7 @@ const QuotationDetailPage: React.FC = () => {
                       color='text.secondary'
                       sx={{ fontFamily: 'monospace' }}
                     >
-                      SKU: {item.product.id || `SKU-${index + 100}`}
+                      SKU-{item.productId}
                     </Typography>
                   </Box>
                 </Box>
@@ -482,17 +389,17 @@ const QuotationDetailPage: React.FC = () => {
                       align='right'
                       sx={{ fontFamily: 'monospace', color: 'text.primary' }}
                     >
-                      {qty} un
+                      {qty}
                     </TableCell>
                   </TableRow>
                   {itemPricing && itemPricing.savings > 0 && (
                     <TableRow sx={{ bgcolor: '#ecfdf5' }}>
-                      <TableCell sx={{ color: '#059669', fontWeight: 500 }}>
+                      <TableCell sx={{ color: '#047857', fontWeight: 500 }}>
                         {t('quotationDetail.volDiscount', {
                           percent: String(Math.round(itemPricing.tierDiscount * 1000) / 10),
                         })}
                       </TableCell>
-                      <TableCell align='right' sx={{ color: '#059669', fontFamily: 'monospace' }}>
+                      <TableCell align='right' sx={{ color: '#047857', fontFamily: 'monospace' }}>
                         - {renderAmount(itemPricing.savings)}
                       </TableCell>
                     </TableRow>

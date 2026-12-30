@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Container,
@@ -73,6 +73,12 @@ const LoginPage: React.FC = () => {
   const t = useT();
   const navigate = useNavigate();
   const location = useLocation();
+
+  // This page sits outside Layout, which titles every other route; without this
+  // the tab kept the name of the page the visitor came from.
+  useEffect(() => {
+    document.title = `${t('nav.login')} | CresceBR`;
+  }, [t]);
 
   const from = location.state?.from?.pathname || '/';
 

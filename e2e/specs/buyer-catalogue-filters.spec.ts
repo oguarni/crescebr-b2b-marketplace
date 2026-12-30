@@ -21,7 +21,7 @@ test.describe('catalogue filters on a phone', () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize(PHONE);
     await page.goto('/');
-    await expect(page.locator('main main .MuiCard-root').first()).toBeVisible({
+    await expect(page.locator('main .MuiCard-root').first()).toBeVisible({
       timeout: 20_000,
     });
   });
@@ -62,7 +62,7 @@ test.describe('catalogue filters on a phone', () => {
     await expect(panel).toBeHidden();
 
     // The first filtered product is on screen without scrolling.
-    const firstCard = page.locator('main main .MuiCard-root').first();
+    const firstCard = page.locator('main .MuiCard-root').first();
     await expect(firstCard).toBeVisible();
     const cardTop = await firstCard.evaluate(card => card.getBoundingClientRect().top);
     expect(cardTop).toBeLessThan(PHONE.height / 2);

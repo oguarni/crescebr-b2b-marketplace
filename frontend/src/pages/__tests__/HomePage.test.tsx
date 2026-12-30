@@ -20,20 +20,6 @@ const mockAddItem = vi.fn();
 const mockAddToQuotationRequest = vi.fn();
 const mockNavigate = vi.fn();
 
-vi.mock('../../contexts/CartContext', () => ({
-  useCart: () => ({
-    items: [],
-    totalItems: 0,
-    totalPrice: 0,
-    isOpen: false,
-    addItem: mockAddItem,
-    removeItem: vi.fn(),
-    updateQuantity: vi.fn(),
-    clearCart: vi.fn(),
-    toggleCart: vi.fn(),
-  }),
-}));
-
 vi.mock('../../contexts/QuotationContext', () => ({
   useQuotationRequest: () => ({
     items: [],
@@ -597,22 +583,12 @@ describe('HomePage', () => {
     );
   });
 
-  it('should navigate to cart when cart icon button is clicked', async () => {
-    const user = userEvent.setup();
+  it('has no shortcut to the cart, which no action can fill', async () => {
     await renderHomePage();
+    await screen.findByText('Industrial Pump');
 
-    await waitFor(() => {
-      expect(screen.getByText('Industrial Pump')).toBeInTheDocument();
-    });
-
-    // Find cart button by the shopping bag icon
-    const cartButton = screen
-      .getAllByRole('button')
-      .find(btn => btn.querySelector('[data-testid="ShoppingBagOutlinedIcon"]'));
-    expect(cartButton).toBeDefined();
-
-    await user.click(cartButton!);
-    expect(mockNavigate).toHaveBeenCalledWith('/cart');
+    expect(document.querySelector('[data-testid="ShoppingBagOutlinedIcon"]')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: 'Catalog' })).toBeInTheDocument();
   });
 
   it('should render product images with correct src', async () => {

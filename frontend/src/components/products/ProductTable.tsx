@@ -17,8 +17,8 @@ import { useT } from '../../contexts/LanguageContext';
 import type { TranslationKey } from '../../locales';
 import { formatBRL } from '../../utils/currency';
 import { categoryLabel } from '../../utils/catalogLabels';
+import { ProductThumbnail } from '../ProductThumbnail';
 import { ProductAvailabilityChip } from './ProductAvailabilityChip';
-import { PRODUCT_IMAGE_FALLBACK } from './ProductCardGrid';
 
 interface ProductTableProps {
   products: Product[];
@@ -37,13 +37,6 @@ const COLUMN_KEYS: TranslationKey[] = [
 ];
 
 const DESCRIPTION_PREVIEW_LENGTH = 50;
-
-const THUMBNAIL_STYLE: React.CSSProperties = {
-  width: 50,
-  height: 50,
-  marginRight: 16,
-  objectFit: 'cover',
-};
 
 /**
  * Dense table view of the catalogue, the alternative to the card grid.
@@ -69,11 +62,7 @@ export const ProductTable: React.FC<ProductTableProps> = ({ products, onEdit, on
             <TableRow key={product.id}>
               <TableCell>
                 <Box display='flex' alignItems='center'>
-                  <img
-                    src={product.imageUrl || PRODUCT_IMAGE_FALLBACK}
-                    alt={product.name}
-                    style={THUMBNAIL_STYLE}
-                  />
+                  <ProductThumbnail product={product} size={50} sx={{ mr: 2 }} />
                   <Box>
                     <Typography variant='subtitle1'>{product.name}</Typography>
                     <Typography variant='body2' color='text.secondary'>
