@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Container,
@@ -43,11 +43,11 @@ import toast from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useQuotationRequest } from '../contexts/QuotationContext';
+import { QuantityField } from '../components/QuantityField';
 import { ProductThumbnail } from '../components/ProductThumbnail';
 import { usePricingPolicy } from '../hooks/usePricingPolicy';
 import { categoryLabel } from '../utils/catalogLabels';
 import { formatBRL, formatPercent } from '../utils/currency';
-import { MAX_QUANTITY } from '../utils/orderQuantity';
 import { sectorLabel } from '../utils/companyVerification';
 import type { TranslationKey } from '../locales';
 
@@ -144,23 +144,44 @@ const QuoteComparisonPage: React.FC = () => {
       ? t('productDetail.tierRange', { min: tier.minQuantity, max: tier.maxQuantity })
       : t('productDetail.tierFrom', { min: tier.minQuantity });
 
+  // One request at a time. Bumping the id makes a pending one stale, so it can no
+  // longer add or navigate after the buyer edits the criteria, leaves or signs out.
+  const requestId = useRef(0);
+  const [requesting, setRequesting] = useState(false);
+  const cancelRequest = () => {
+    requestId.current += 1;
+    setRequesting(false);
+  };
+  useEffect(
+    () => () => {
+      requestId.current += 1;
+    },
+    [user?.id]
+  );
+
   /** Offers belong to the criteria they were priced with, so an edit discards them. */
   const discardQuotes = () => {
+    cancelRequest();
     setQuotes([]);
     setExpandedQuote(null);
   };
 
   /** Adds the offered product, in the amount the offer was priced for, to the buyer's request. */
   const handleRequestQuote = async (quote: NonNullable<SupplierQuote['quote']>) => {
+    const id = ++requestId.current;
+    setRequesting(true);
     try {
       // Offers cover the whole category, which can go past the products listed above.
       const product =
         products.find(candidate => candidate.id === quote.productId) ??
         (await productsService.getProductById(quote.productId));
+      if (id !== requestId.current) return;
       addItem(product, quote.quantity);
       navigate('/quotation-request');
     } catch {
-      toast.error(t('quoteComparison.toast.productUnavailable'));
+      if (id !== requestId.current) return;
+      setRequesting(false);
+      toast.error(t('productDetail.loadError'));
     }
   };
 
@@ -248,21 +269,16 @@ const QuoteComparisonPage: React.FC = () => {
             </Grid>
 
             <Grid size={{ xs: 12, md: 2 }}>
-              <TextField
-                fullWidth
-                label={t('quoteComparison.quantity')}
-                type='number'
+              <QuantityField
+                form
                 value={quantity}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                step={1}
+                label={t('quoteComparison.quantity')}
+                onCommit={next => {
                   discardQuotes();
-                  setQuantity(Math.min(MAX_QUANTITY, Math.max(1, parseInt(e.target.value) || 1)));
+                  setQuantity(next);
                 }}
                 disabled={loading}
-                inputProps={{
-                  min: selectedProduct?.minimumOrderQuantity || 1,
-                  max: MAX_QUANTITY,
-                  step: 1,
-                }}
               />
               {selectedProduct?.minimumOrderQuantity && (
                 <Typography variant='caption' color='text.secondary'>
@@ -636,6 +652,7 @@ const QuoteComparisonPage: React.FC = () => {
                                       variant='contained'
                                       startIcon={<RequestQuote />}
                                       size='small'
+                                      disabled={requesting}
                                       onClick={() => handleRequestQuote(supplierQuote.quote!)}
                                       sx={{ mt: 2 }}
                                     >

@@ -240,6 +240,19 @@ describe('QuotationRequestPage', () => {
       expect(mockQuotationContext.updateQuantity).toHaveBeenCalledWith(1, 9);
     });
 
+    it('steps an in-between quantity down to the minimum, not below it', async () => {
+      const user = userEvent.setup();
+      const [item] = mockQuotationItems;
+      mockQuotationContext.items = [
+        { ...item, quantity: 12, product: { ...item.product, minimumOrderQuantity: 10 } },
+      ];
+      renderQuotationRequestPage();
+      await user.click(screen.getByLabelText(/^Diminuir a quantidade/));
+
+      expect(mockQuotationContext.updateQuantity).toHaveBeenCalledWith(1, 10);
+      expect(mockQuotationContext.removeItem).not.toHaveBeenCalled();
+    });
+
     it('should update quantity when typing in quantity field', async () => {
       renderQuotationRequestPage();
 

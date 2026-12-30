@@ -46,8 +46,9 @@ interface ProductFormData {
   category: string;
 }
 
-/** Menu entry that opens the name field. A number, so no stored category name can equal it. */
-const NEW_CATEGORY = -1;
+// Menu values. Stored names carry a prefix, so none can equal the action entry.
+const NEW_CATEGORY = 'new';
+const STORED_CATEGORY = 'stored:';
 
 const AdminProductsPage: React.FC = () => {
   const t = useT();
@@ -364,16 +365,23 @@ const AdminProductsPage: React.FC = () => {
                 </InputLabel>
                 <Select
                   labelId='product-category-label'
-                  value={addingCategory ? NEW_CATEGORY : formData.category}
+                  value={
+                    addingCategory
+                      ? NEW_CATEGORY
+                      : formData.category && `${STORED_CATEGORY}${formData.category}`
+                  }
                   label={t('adminProducts.categoryColumn')}
                   onChange={e => {
-                    const { value } = e.target;
-                    setAddingCategory(value === NEW_CATEGORY);
-                    setFormData({ ...formData, category: typeof value === 'string' ? value : '' });
+                    const isNew = e.target.value === NEW_CATEGORY;
+                    setAddingCategory(isNew);
+                    setFormData({
+                      ...formData,
+                      category: isNew ? '' : e.target.value.slice(STORED_CATEGORY.length),
+                    });
                   }}
                 >
                   {categories.map(category => (
-                    <MenuItem key={category} value={category}>
+                    <MenuItem key={category} value={`${STORED_CATEGORY}${category}`}>
                       {categoryLabel(t, category)}
                     </MenuItem>
                   ))}

@@ -101,12 +101,12 @@ const QuotationRequestPage: React.FC = () => {
     };
   }, [items, isAuthenticated]);
 
-  const handleQuantityChange = (itemId: number, newQuantity: number) => {
-    if (newQuantity <= 0) {
-      removeItem(itemId);
-    } else {
-      updateQuantity(itemId, newQuantity);
-    }
+  const decreaseQuantity = (itemId: number, quantity: number, step: number) => {
+    const next = quantity - step;
+    // An offer can start between multiples (12 with a minimum of 10); one step
+    // down stops at the minimum, and only a step down from there removes the item.
+    if (next > 0) updateQuantity(itemId, Math.max(next, step));
+    else removeItem(itemId);
   };
 
   const getItemCalculation = (productId: number): QuoteCalculation | null => {
@@ -329,7 +329,7 @@ const QuotationRequestPage: React.FC = () => {
                         <Box sx={{ display: 'flex', alignItems: 'center', mb: { sm: 1 } }}>
                           <IconButton
                             size='small'
-                            onClick={() => handleQuantityChange(item.id, item.quantity - step)}
+                            onClick={() => decreaseQuantity(item.id, item.quantity, step)}
                             aria-label={t('quotationRequest.decreaseAria', {
                               product: item.product.name,
                             })}
@@ -346,7 +346,7 @@ const QuotationRequestPage: React.FC = () => {
                           />
                           <IconButton
                             size='small'
-                            onClick={() => handleQuantityChange(item.id, item.quantity + step)}
+                            onClick={() => updateQuantity(item.id, item.quantity + step)}
                             aria-label={t('quotationRequest.increaseAria', {
                               product: item.product.name,
                             })}

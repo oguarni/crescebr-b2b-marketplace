@@ -26,6 +26,13 @@ describe('QuantityField', () => {
     expect(onCommit).toHaveBeenCalledExactlyOnceWith(40);
   });
 
+  it('refuses an amount that only rounding pushes past the limit', () => {
+    const { input, onCommit, type } = setup();
+    type('2147483645');
+    fireEvent.blur(input);
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
   it('rounds a typed amount up to a multiple of the order step', () => {
     const { input, onCommit, type } = setup();
     type('41');
@@ -42,13 +49,13 @@ describe('QuantityField', () => {
     expect(input).toHaveValue('20');
   });
 
-  // "1.5" used to become 15, and a seventh digit used to be cut off.
-  it.each(['0', '-5', 'abc', '1.5', '1.000', '1000000'])('refuses "%s" and says why', value => {
+  // "1.5" used to become 15, and a long number used to be cut short.
+  it.each(['0', '-5', 'abc', '1.5', '1.000', '2147483648'])('refuses "%s" and says why', value => {
     const { input, onCommit, type } = setup();
     type(value);
     fireEvent.blur(input);
     expect(onCommit).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalledWith('Digite um número inteiro entre 1 e 999.999');
+    expect(toast.error).toHaveBeenCalledWith('Digite um número inteiro entre 1 e 2.147.483.647');
     expect(input).toHaveValue('20');
   });
 });

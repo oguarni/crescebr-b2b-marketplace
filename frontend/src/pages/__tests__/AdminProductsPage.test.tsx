@@ -627,6 +627,18 @@ describe('AdminProductsPage', () => {
       expect(previewImg.style.display).toBe('none');
     });
 
+    it.each(['__new__', '-1', 'new'])('selects a stored category named "%s"', async name => {
+      vi.mocked(productsService.getCategories).mockResolvedValue([name]);
+      const user = userEvent.setup();
+      await renderAdminProductsPage();
+      await user.click(await screen.findByRole('button', { name: /novo produto/i }));
+      await user.click(screen.getByRole('combobox'));
+      await user.click(await screen.findByRole('option', { name }));
+
+      expect(screen.getByRole('combobox')).toHaveTextContent(name);
+      expect(screen.queryByLabelText(/nome da nova categoria/i)).not.toBeInTheDocument();
+    });
+
     it('should handle new category creation', async () => {
       const user = userEvent.setup();
       await renderAdminProductsPage();

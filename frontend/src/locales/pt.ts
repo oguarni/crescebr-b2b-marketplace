@@ -2,7 +2,7 @@
 // Interpolation uses {{name}} placeholders resolved by the t() function.
 export const pt = {
   common: {
-    invalidQuantity: 'Digite um número inteiro entre 1 e 999.999',
+    invalidQuantity: 'Digite um número inteiro entre 1 e 2.147.483.647',
     edit: 'Editar',
     save: 'Salvar',
     update: 'Atualizar',
@@ -281,7 +281,6 @@ export const pt = {
     emptySubtitle:
       'Selecione um produto e clique em "Comparar" para ver as cotações dos fornecedores',
     toast: {
-      productUnavailable: 'Este produto não está mais disponível',
       productsError: 'Erro ao carregar produtos',
       selectProduct: 'Por favor, selecione um produto',
       noSuppliers: 'Nenhum fornecedor encontrado para este produto',

@@ -3,7 +3,7 @@ import { pt } from './pt';
 // English dictionary. Typed against `typeof pt` so it must mirror the canonical shape.
 export const en: typeof pt = {
   common: {
-    invalidQuantity: 'Enter a whole number between 1 and 999,999',
+    invalidQuantity: 'Enter a whole number between 1 and 2,147,483,647',
     edit: 'Edit',
     save: 'Save',
     update: 'Update',
@@ -279,7 +279,6 @@ export const en: typeof pt = {
     emptyTitle: 'No quotes found',
     emptySubtitle: 'Select a product and click "Compare" to see supplier quotes',
     toast: {
-      productUnavailable: 'This product is no longer available',
       productsError: 'Failed to load products',
       selectProduct: 'Please select a product',
       noSuppliers: 'No suppliers found for this product',

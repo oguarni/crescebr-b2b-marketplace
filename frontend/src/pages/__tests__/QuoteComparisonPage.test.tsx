@@ -130,13 +130,13 @@ const mockQuotes: CompareSupplierQuotesResponse = {
 };
 
 const renderPage = async () => {
-  await act(async () => {
-    render(
-      <BrowserRouter>
-        <QuoteComparisonPage />
-      </BrowserRouter>
-    );
-  });
+  const view = render(
+    <BrowserRouter>
+      <QuoteComparisonPage />
+    </BrowserRouter>
+  );
+  await act(async () => {});
+  return view;
 };
 
 describe('QuoteComparisonPage', () => {
@@ -400,6 +400,12 @@ describe('QuoteComparisonPage', () => {
     });
   });
 
+  const typeQuantity = (value: string) => {
+    const input = screen.getByLabelText('Quantidade');
+    fireEvent.change(input, { target: { value } });
+    fireEvent.blur(input);
+  };
+
   const expandFirstQuote = async (offer: { productId?: number } = {}) => {
     vi.mocked(productsService.getAllProducts).mockResolvedValue({
       products: mockProducts,
@@ -413,16 +419,17 @@ describe('QuoteComparisonPage', () => {
         quote: entry.quote && { ...entry.quote, quantity: 120, ...offer },
       })),
     });
-    await renderPage();
+    const view = await renderPage();
 
     fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Produto' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Parafuso M8' }));
-    fireEvent.change(screen.getByLabelText('Quantidade'), { target: { value: '120' } });
+    typeQuantity('120');
     fireEvent.click(screen.getByText('Comparar'));
     fireEvent.click(
       await screen.findByRole('button', { name: 'Ver detalhes da cotação de Fornecedor A' })
     );
     await screen.findByText('Faixa de Desconto');
+    return view;
   };
 
   const requestQuote = () =>
@@ -442,15 +449,26 @@ describe('QuoteComparisonPage', () => {
 
   it('discards the offers when the quantity they were priced for changes', async () => {
     await expandFirstQuote();
-    fireEvent.change(screen.getByLabelText('Quantidade'), { target: { value: '240' } });
+    typeQuantity('240');
     expect(screen.queryByText('Fornecedor A')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Solicitar Cotação' })).not.toBeInTheDocument();
   });
 
-  it('caps the quantity', async () => {
+  it('compares a large amount as typed and refuses one it cannot read', async () => {
+    const toast = (await import('react-hot-toast')).default;
     await expandFirstQuote();
-    fireEvent.change(screen.getByLabelText('Quantidade'), { target: { value: '100000000' } });
-    expect(screen.getByLabelText('Quantidade')).toHaveValue(999999);
+    typeQuantity('2000000');
+    fireEvent.click(screen.getByText('Comparar'));
+    await waitFor(() =>
+      expect(quotationsService.compareSupplierQuotes).toHaveBeenLastCalledWith(
+        expect.objectContaining({ quantity: 2000000 })
+      )
+    );
+
+    await waitFor(() => expect(screen.getByLabelText('Quantidade')).toBeEnabled());
+    typeQuantity('12.5');
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('número inteiro'));
+    expect(screen.getByLabelText('Quantidade')).toHaveValue('2000000');
   });
 
   it('loads an offered product that is not among the listed ones', async () => {
@@ -463,6 +481,42 @@ describe('QuoteComparisonPage', () => {
     expect(productsService.getProductById).toHaveBeenCalledWith(900);
   });
 
+  describe('while an offered product is still loading', () => {
+    const pendingRequest = async () => {
+      let answer: (product: Product) => void = () => {};
+      vi.mocked(productsService.getProductById).mockReturnValue(
+        new Promise(resolve => (answer = resolve))
+      );
+      const view = await expandFirstQuote({ productId: 900 });
+      requestQuote();
+      return { view, answer: () => act(async () => answer({ ...mockProducts[0], id: 900 })) };
+    };
+
+    it('adds the offer once however often the button is clicked', async () => {
+      const { answer } = await pendingRequest();
+      requestQuote();
+      await answer();
+      expect(productsService.getProductById).toHaveBeenCalledTimes(1);
+      expect(mockAddItem).toHaveBeenCalledTimes(1);
+    });
+
+    it('forgets the request when the criteria change', async () => {
+      const { answer } = await pendingRequest();
+      typeQuantity('42');
+      await answer();
+      expect(mockAddItem).not.toHaveBeenCalled();
+      expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    it('forgets the request when the buyer leaves the page', async () => {
+      const { view, answer } = await pendingRequest();
+      view.unmount();
+      await answer();
+      expect(mockAddItem).not.toHaveBeenCalled();
+      expect(mockNavigate).not.toHaveBeenCalled();
+    });
+  });
+
   it('says so when the offered product cannot be loaded', async () => {
     const toast = (await import('react-hot-toast')).default;
     vi.mocked(productsService.getProductById).mockRejectedValue(new Error('gone'));
@@ -470,7 +524,9 @@ describe('QuoteComparisonPage', () => {
     requestQuote();
 
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith('Este produto não está mais disponível')
+      expect(toast.error).toHaveBeenCalledWith(
+        'Não foi possível carregar este produto. Tente novamente.'
+      )
     );
     expect(mockNavigate).not.toHaveBeenCalled();
   });

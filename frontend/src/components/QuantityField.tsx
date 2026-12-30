@@ -10,6 +10,9 @@ interface QuantityFieldProps {
   step: number;
   label: string;
   onCommit: (quantity: number) => void;
+  /** Full-width form field with a visible label, instead of the compact one between buttons. */
+  form?: boolean;
+  disabled?: boolean;
 }
 
 /**
@@ -20,7 +23,14 @@ interface QuantityFieldProps {
  * @example
  * <QuantityField value={20} step={10} label='Quantity of Bolt' onCommit={setQuantity} />
  */
-export const QuantityField: React.FC<QuantityFieldProps> = ({ value, step, label, onCommit }) => {
+export const QuantityField: React.FC<QuantityFieldProps> = ({
+  value,
+  step,
+  label,
+  onCommit,
+  form = false,
+  disabled = false,
+}) => {
   const t = useT();
   const [draft, setDraft] = useState<string | null>(null);
 
@@ -31,25 +41,28 @@ export const QuantityField: React.FC<QuantityFieldProps> = ({ value, step, label
     if (text === '') return;
     // Read whole or not at all: dropping the separator turned "1.5" into 15.
     const typed = /^\d+$/.test(text) ? Number(text) : 0;
-    if (typed < 1 || typed > MAX_QUANTITY) {
+    const quantity = Math.ceil(typed / step) * step;
+    if (quantity < 1 || quantity > MAX_QUANTITY) {
       toast.error(t('common.invalidQuantity'));
       return;
     }
-    const quantity = Math.ceil(typed / step) * step;
     if (quantity !== value) onCommit(quantity);
   };
 
   return (
     <TextField
-      size='small'
+      {...(form ? { label, fullWidth: true } : { size: 'small', sx: { width: 72, mx: 1 } })}
+      disabled={disabled}
       value={draft ?? value}
       onChange={(event: React.ChangeEvent<HTMLInputElement>) => setDraft(event.target.value)}
       onBlur={commit}
       onKeyDown={(event: React.KeyboardEvent) => {
         if (event.key === 'Enter') commit();
       }}
-      sx={{ width: 72, mx: 1 }}
-      inputProps={{ inputMode: 'numeric', 'aria-label': label, style: { textAlign: 'center' } }}
+      inputProps={{
+        inputMode: 'numeric',
+        ...(form ? {} : { 'aria-label': label, style: { textAlign: 'center' } }),
+      }}
     />
   );
 };

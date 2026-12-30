@@ -1,7 +1,7 @@
 import { Product } from '@shared/types';
 
-/** Largest amount a quantity field accepts; far beyond any order this catalog takes. */
-export const MAX_QUANTITY = 999_999;
+/** Largest quantity the database can store (PostgreSQL INTEGER). */
+export const MAX_QUANTITY = 2_147_483_647;
 
 /**
  * Resolves the order step for a product, which is its minimum order quantity
