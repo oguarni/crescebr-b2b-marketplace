@@ -96,7 +96,7 @@ export const bottomNavItemsFor = (role: Company['role'] | undefined): readonly B
  * The item for the current page, or null on a page the bar does not list.
  *
  * The bar belongs to top-level screens only: drill-down pages (a quotation, a
- * product, checkout) keep their own action bar and a way back, as tab bars on
+ * product) keep their own action bar and a way back, as tab bars on
  * phones usually do.
  */
 export const activeBottomNavItem = (

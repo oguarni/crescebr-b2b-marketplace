@@ -28,7 +28,7 @@ Major versions only; `frontend/package.json` has the exact ranges.
 src/
 ├── pages/          # Application pages (one per route)
 ├── components/     # Reusable UI components
-├── contexts/       # Context API (AuthContext, CartContext)
+├── contexts/       # Context API (AuthContext, QuotationContext)
 ├── hooks/          # Custom hooks (extracted logic)
 ├── services/       # HTTP calls (api.ts)
 ├── utils/          # Helper functions
@@ -53,7 +53,7 @@ src/
 
 ```typescript
 // CORRECT: Extract logic into custom hooks
-const useQuotationCalculation = (items: CartItem[]) => {
+const useQuotationCalculation = (items: QuotationRequestItem[]) => {
   const [calculation, setCalculation] = useState<QuoteCalculation | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -129,7 +129,7 @@ After completing each phase, verify:
 - [ ] `npm run lint` passes
 - [ ] `npm run build` succeeds
 - [ ] Manual test: Login as customer
-- [ ] Manual test: Browse products and add to cart
+- [ ] Manual test: Browse products and add to the quotation request
 - [ ] Manual test: Create quotation
 - [ ] Manual test: View quotation details
 
@@ -140,10 +140,9 @@ After completing each phase, verify:
 These patterns are working well - do not refactor:
 
 1. **AuthContext** - Well-structured with reducer pattern
-2. **CartContext** - Clean implementation
-3. **QuotationRequestContext** - Appropriate for its use case
-4. **Services layer** - Good API abstraction
-5. **ProtectedRoute component** - Clean access control
+2. **QuotationRequestContext** - Appropriate for its use case
+3. **Services layer** - Good API abstraction
+4. **ProtectedRoute component** - Clean access control
 
 ---
 
@@ -186,7 +185,7 @@ Regenerate rather than copy: this count moves with every merge.
 ### Previously Failing, Now Green
 
 The suites this file used to list as failing — `RegisterPage`, `SupplierProductsPage`,
-`QuoteComparisonPage`, `CheckoutPage`, `SupplierDashboardPage`, `HomePage` — all pass. The 2026-04-04
+`QuoteComparisonPage`, `SupplierDashboardPage`, `HomePage` — all pass. The 2026-04-04
 entry recorded 703 tests with 4 failures and, in the same block, a target of "fix 12 failing tests";
 neither figure survived contact with the current suite.
 

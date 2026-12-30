@@ -9,10 +9,6 @@ vi.mock('./Navbar', () => ({
   default: () => <nav data-testid='navbar'>Navbar</nav>,
 }));
 
-vi.mock('./CartDrawer', () => ({
-  default: () => <div data-testid='cart-drawer'>CartDrawer</div>,
-}));
-
 vi.mock('./navigation/MobileBottomNav', () => ({
   MobileBottomNav: () => <nav data-testid='bottom-nav'>BottomNav</nav>,
 }));
@@ -36,12 +32,6 @@ describe('Layout', () => {
     expect(screen.getByTestId('navbar')).toBeInTheDocument();
   });
 
-  it('renders CartDrawer', () => {
-    renderWithRouter();
-
-    expect(screen.getByTestId('cart-drawer')).toBeInTheDocument();
-  });
-
   it('renders child route content via Outlet', () => {
     renderWithRouter(<div data-testid='child-page'>Child Content</div>);
 
@@ -56,11 +46,11 @@ describe('Layout', () => {
     expect(wrapper).toBeInTheDocument();
   });
 
-  it('renders all three sections together', () => {
+  it('renders the navigation and the page together', () => {
     renderWithRouter(<p>Page text</p>);
 
     expect(screen.getByTestId('navbar')).toBeInTheDocument();
-    expect(screen.getByTestId('cart-drawer')).toBeInTheDocument();
+    expect(screen.getByTestId('bottom-nav')).toBeInTheDocument();
     expect(screen.getByText('Page text')).toBeInTheDocument();
   });
 });

@@ -1,11 +1,6 @@
-import { Product, Quotation, Order } from '@shared/types';
+import { Quotation, Order } from '@shared/types';
 
 // Frontend-specific type extensions
-
-export interface CartItem {
-  product: Product;
-  quantity: number;
-}
 
 export interface QuotationWithCalculation extends Quotation {
   calculation?: {

@@ -8,8 +8,6 @@ import App from './App';
 vi.mock('./pages/LoginPage', () => ({ default: () => <div>LoginPage</div> }));
 vi.mock('./pages/HomePage', () => ({ default: () => <div>HomePage</div> }));
 vi.mock('./pages/ProductDetailPage', () => ({ default: () => <div>ProductDetailPage</div> }));
-vi.mock('./pages/CartPage', () => ({ default: () => <div>CartPage</div> }));
-vi.mock('./pages/CheckoutPage', () => ({ default: () => <div>CheckoutPage</div> }));
 vi.mock('./pages/QuotationRequestPage', () => ({ default: () => <div>QuotationRequestPage</div> }));
 vi.mock('./pages/MyQuotationsPage', () => ({ default: () => <div>MyQuotationsPage</div> }));
 vi.mock('./pages/AdminProductsPage', () => ({ default: () => <div>AdminProductsPage</div> }));
@@ -40,7 +38,6 @@ vi.mock('./pages/SupplierQuotationsPage', () => ({
 
 // Mock components used inside Layout
 vi.mock('./components/Navbar', () => ({ default: () => <nav>Navbar</nav> }));
-vi.mock('./components/CartDrawer', () => ({ default: () => <div>CartDrawer</div> }));
 
 // Mock contexts with minimal implementations
 vi.mock('./contexts/AuthContext', () => ({
@@ -52,21 +49,6 @@ vi.mock('./contexts/AuthContext', () => ({
     login: vi.fn(),
     logout: vi.fn(),
     fetchUser: vi.fn(),
-  }),
-}));
-
-vi.mock('./contexts/CartContext', () => ({
-  CartProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  useCart: () => ({
-    items: [],
-    totalItems: 0,
-    totalPrice: 0,
-    isOpen: false,
-    addItem: vi.fn(),
-    removeItem: vi.fn(),
-    updateQuantity: vi.fn(),
-    clearCart: vi.fn(),
-    toggleCart: vi.fn(),
   }),
 }));
 
@@ -124,13 +106,16 @@ describe('App', () => {
       });
     });
 
-    it('renders CartPage at /cart', async () => {
-      renderApp('/cart');
+    it.each(['/cart', '/checkout'])(
+      'sends the old %s address to the quotation request',
+      async path => {
+        renderApp(path);
 
-      await waitFor(() => {
-        expect(screen.getByText('CartPage')).toBeInTheDocument();
-      });
-    });
+        await waitFor(() => {
+          expect(screen.getByText('QuotationRequestPage')).toBeInTheDocument();
+        });
+      }
+    );
 
     it('renders QuotationRequestPage at /quotation-request', async () => {
       renderApp('/quotation-request');

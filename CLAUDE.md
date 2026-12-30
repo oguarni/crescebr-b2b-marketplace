@@ -246,9 +246,10 @@ After completing any refactoring task:
   public demo without protecting anything.
 - Supplier RBAC: suppliers blocked from quotations (they hit the admin-only `GET /quotations/admin/all`, and the Supplier Dashboard failed with "Access denied"). Added supplier-scoped `GET /quotations/supplier` (server-side filtered to the supplier's products), made `PUT /quotations/supplier/:id` ownership-checked, scoped `getById` for suppliers, fixed the dashboard's broken detail/order navigation, and added the `supplier/quotations/:id` route — fixed (2026-05-29)
 
+- Cart and checkout: removed on 2026-12-30. Nothing could add items to the cart, and buying already goes through quotation → order. `/cart` and `/checkout` redirect to `/quotation-request`, and the CSP no longer allows `viacep.com.br`.
+
 ### Open
 1. **Architecture (intentional)**: Services use direct Sequelize model access — this is the accepted pattern (KISS/YAGNI). `quotation.service.ts` uses repositories as an example, not a mandate. The unused `order.repository.ts` was deleted on 2026-04-02 (`07f40e6`).
-2. **Cart and checkout are unreachable (found 2026-12-29)**: the catalog and product pages feed the quotation request, and nothing calls `CartContext.addItem`. The header shortcuts to the always-empty cart were removed; `CartContext`, `CartPage`, `CartDrawer`, `CheckoutPage` and `viaCepService` stay until I decide whether to delete them or reconnect them.
 
 ## Hosted demo runs without a backend (2026-08-20)
 
@@ -315,7 +316,7 @@ quotation `validUntil` and shipped-order delivery estimates read; with no row it
 
 `components/navigation/MobileBottomNav` is the only bottom bar: one item list per role in
 `bottomNavItems.ts`, real links with `aria-current`, rendered by `Layout` below the `md` breakpoint and
-only on each role's top-level screens. Drill-down pages (quotation detail, checkout) keep their own
+only on each role's top-level screens. Drill-down pages (quotation detail, product detail) keep their own
 action bar. Do not add page-level bottom bars or a second app bar; the supplier dashboard used to stack
 one under the global header. The theme gives buttons, icon buttons, clickable chips and pagination a
 44px minimum target below `md`.

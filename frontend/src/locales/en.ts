@@ -21,10 +21,6 @@ export const en: typeof pt = {
     notDefined: 'Not set',
     categoryValue: 'Category: {{category}}',
   },
-  cart: {
-    empty: 'Your cart is empty',
-    loginToCheckout: 'Sign in to complete your purchase',
-  },
   access: {
     adminOnly: 'Access denied. You need administrator permissions to view this page.',
     deniedWithRoles: 'Access denied. You do not have permission to view this page. Allowed roles:',
@@ -82,8 +78,6 @@ export const en: typeof pt = {
     quoteComparison: 'Compare Quotes',
     quotationRequest: 'Request Quotation',
     quotationDetail: 'Quotation Details',
-    checkout: 'Checkout',
-    cart: 'Cart',
     productDetail: 'Product Details',
   },
   login: {
@@ -206,37 +200,6 @@ export const en: typeof pt = {
     emptyNoOrders: 'You have not placed any orders yet',
     trackingCode: 'Tracking Code',
     historyError: 'Failed to load order history',
-  },
-  checkout: {
-    demoOrderPlaced: 'Your demo order #{{orderId}} has been recorded.',
-    deliveryEstimate: 'Delivery estimate: {{days}} business days',
-    simulatedNotice:
-      'This was a simulated purchase. No payment was processed and no card data was stored.',
-    fillDemoData: 'Fill in demo data',
-    demoModeTitle: 'Demo mode.',
-    demoModeBody:
-      'This is a simulated purchase — no payment is processed. Click the button to fill the fields automatically.',
-    shippingSection: 'Shipping Information',
-    addressLabel: 'Full Address',
-    shippingLine: 'Shipping: {{cost}} - Delivery in {{days}} business days',
-    paymentSection: 'Payment Information',
-    paymentMethod: 'Payment Method',
-    creditCard: 'Credit Card',
-    cardNumber: 'Card Number',
-    cardName: 'Name on Card',
-    cardNamePlaceholder: 'Name as shown on the card',
-    demoCardName: 'Demo Buyer',
-    pixNotice: 'After confirming the order, you will receive the PIX code for payment.',
-    sslNotice: 'Your data is protected with SSL encryption',
-    termsNotice: 'By completing this order, you agree to our terms of use',
-    toast: {
-      shippingRequired: 'Shipping information is required',
-      cardFieldsRequired: 'All card fields are required',
-      cardNumberLength: 'Card number must have 16 digits',
-      cvvLength: 'CVV must have 3 digits',
-      pixEmailRequired: 'Email for PIX is required',
-      demoFilled: 'Demo data filled in. Just complete the order now.',
-    },
   },
   quoteComparison: {
     product: 'Product',
