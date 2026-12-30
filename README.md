@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="frontend/public/logo.png" alt="CresceBR Logo" width="350" />
+  <img src="docs/readme-logo.png" alt="CresceBR Logo" width="350" />
   <br />
   <a href="#key-features">English</a>&nbsp;&nbsp;|&nbsp;&nbsp;<a href="#visao-geral">Português</a>
 </div>
@@ -26,7 +26,7 @@ The public site is a static demo: an axios adapter answers API calls inside the 
 ---
 
 <div align="center">
-  <img src="frontend/public/dashboard.png" alt="CresceBR Dashboard" width="900" />
+  <img src="frontend/public/og.jpg" alt="CresceBR Dashboard" width="900" />
 </div>
 
 ---
