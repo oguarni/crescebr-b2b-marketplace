@@ -1,8 +1,8 @@
 import { body } from 'express-validator';
 
-// Maximum field lengths mirror frontend/src/utils/inputLimits.ts. They bound
-// payload size to mitigate abusive/oversized input, while `.escape()` on
-// free-text fields neutralizes HTML/script content as a stored-XSS defense.
+// Maximum field lengths. They bound payload size to mitigate abusive/oversized
+// input, while `.escape()` on free-text fields neutralizes HTML/script content
+// as a stored-XSS defense.
 // These server-side checks are the authoritative cap regardless of the client.
 const MAX = {
   email: 254,

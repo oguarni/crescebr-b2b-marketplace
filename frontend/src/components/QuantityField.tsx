@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
 import { TextField } from '@mui/material';
+import toast from 'react-hot-toast';
+import { useT } from '../contexts/LanguageContext';
+import { MAX_QUANTITY } from '../utils/orderQuantity';
 
 interface QuantityFieldProps {
   value: number;
@@ -18,13 +21,20 @@ interface QuantityFieldProps {
  * <QuantityField value={20} step={10} label='Quantity of Bolt' onCommit={setQuantity} />
  */
 export const QuantityField: React.FC<QuantityFieldProps> = ({ value, step, label, onCommit }) => {
+  const t = useT();
   const [draft, setDraft] = useState<string | null>(null);
 
   const commit = () => {
     if (draft === null) return;
-    const typed = Number.parseInt(draft, 10);
+    const text = draft.trim();
     setDraft(null);
-    if (!(typed > 0)) return;
+    if (text === '') return;
+    // Read whole or not at all: dropping the separator turned "1.5" into 15.
+    const typed = /^\d+$/.test(text) ? Number(text) : 0;
+    if (typed < 1 || typed > MAX_QUANTITY) {
+      toast.error(t('common.invalidQuantity'));
+      return;
+    }
     const quantity = Math.ceil(typed / step) * step;
     if (quantity !== value) onCommit(quantity);
   };
@@ -33,10 +43,7 @@ export const QuantityField: React.FC<QuantityFieldProps> = ({ value, step, label
     <TextField
       size='small'
       value={draft ?? value}
-      onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
-        // Six digits is already far beyond any order this catalog takes.
-        setDraft(event.target.value.replace(/\D/g, '').slice(0, 6))
-      }
+      onChange={(event: React.ChangeEvent<HTMLInputElement>) => setDraft(event.target.value)}
       onBlur={commit}
       onKeyDown={(event: React.KeyboardEvent) => {
         if (event.key === 'Enter') commit();

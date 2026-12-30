@@ -657,6 +657,19 @@ describe('AdminProductsPage', () => {
       // The field used to disappear after the first letter.
       await user.type(screen.getByLabelText(/nome da nova categoria/i), 'Tubos');
       expect(screen.getByLabelText(/nome da nova categoria/i)).toHaveValue('Tubos');
+
+      fireEvent.change(screen.getByLabelText(/nome do produto/i), { target: { value: 'Tubo' } });
+      fireEvent.change(screen.getByLabelText(/^descrição/i), { target: { value: 'PVC' } });
+      fireEvent.change(screen.getByLabelText(/^preço/i), { target: { value: '10' } });
+      fireEvent.change(screen.getByLabelText(/url da imagem/i), {
+        target: { value: 'https://example.com/tubo.jpg' },
+      });
+      await user.click(screen.getByRole('button', { name: 'Salvar' }));
+      await waitFor(() =>
+        expect(productsService.createProduct).toHaveBeenCalledWith(
+          expect.objectContaining({ name: 'Tubo', category: 'Tubos' })
+        )
+      );
     });
   });
 });

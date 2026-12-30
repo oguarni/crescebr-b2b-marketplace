@@ -1,6 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import toast from 'react-hot-toast';
 import { QuantityField } from '../QuantityField';
+
+vi.mock('react-hot-toast', () => ({ default: { error: vi.fn() } }));
+
+beforeEach(() => vi.clearAllMocks());
 
 const setup = () => {
   const onCommit = vi.fn();
@@ -28,11 +33,22 @@ describe('QuantityField', () => {
     expect(onCommit).toHaveBeenCalledWith(50);
   });
 
-  it.each(['', '0', 'abc', '20'])('keeps the current amount when "%s" is typed', value => {
+  it.each(['', '20'])('keeps the current amount without comment when "%s" is typed', value => {
     const { input, onCommit, type } = setup();
     type(value);
     fireEvent.blur(input);
     expect(onCommit).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(input).toHaveValue('20');
+  });
+
+  // "1.5" used to become 15, and a seventh digit used to be cut off.
+  it.each(['0', '-5', 'abc', '1.5', '1.000', '1000000'])('refuses "%s" and says why', value => {
+    const { input, onCommit, type } = setup();
+    type(value);
+    fireEvent.blur(input);
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith('Digite um número inteiro entre 1 e 999.999');
     expect(input).toHaveValue('20');
   });
 });

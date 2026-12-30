@@ -97,6 +97,20 @@ describe('QuotationContext', () => {
     expect(result.current.totalPrice).toBe(200);
   });
 
+  it('adds exactly the requested units, however many, in one update', () => {
+    const { result } = renderHook(() => useQuotationRequest(), { wrapper });
+
+    act(() => {
+      result.current.addItem(mockProductMoq);
+    });
+    act(() => {
+      result.current.addItem(mockProductMoq, 999_999);
+    });
+
+    expect(result.current.items[0].quantity).toBe(1_000_009);
+    expect(result.current.items[0].totalPrice).toBe(1_000_009 * 50);
+  });
+
   it('starts a new item at the product minimum order quantity', () => {
     const { result } = renderHook(() => useQuotationRequest(), { wrapper });
 

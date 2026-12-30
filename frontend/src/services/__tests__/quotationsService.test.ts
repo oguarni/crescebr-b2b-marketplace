@@ -112,7 +112,7 @@ describe('QuotationsService', () => {
 
       const result = await quotationsService.getQuotationById(1);
 
-      expect(mockApi.get).toHaveBeenCalledWith('/quotations/1');
+      expect(mockApi.get).toHaveBeenCalledWith('/quotations/1', { handlesErrors: true });
       expect(result).toEqual(mockQuotation);
     });
 
@@ -171,7 +171,11 @@ describe('QuotationsService', () => {
       const items = [{ productId: 5, quantity: 10 }];
       const result = await quotationsService.calculateQuote(items);
 
-      expect(mockApi.post).toHaveBeenCalledWith('/quotations/calculate', { items });
+      expect(mockApi.post).toHaveBeenCalledWith(
+        '/quotations/calculate',
+        { items },
+        { handlesErrors: true }
+      );
       expect(result).toEqual(mockCalculation);
     });
 
@@ -187,12 +191,16 @@ describe('QuotationsService', () => {
 
       const result = await quotationsService.calculateQuote(items, options);
 
-      expect(mockApi.post).toHaveBeenCalledWith('/quotations/calculate', {
-        items,
-        buyerLocation: '01001-000',
-        supplierLocation: '04001-000',
-        shippingMethod: 'express',
-      });
+      expect(mockApi.post).toHaveBeenCalledWith(
+        '/quotations/calculate',
+        {
+          items,
+          buyerLocation: '01001-000',
+          supplierLocation: '04001-000',
+          shippingMethod: 'express',
+        },
+        { handlesErrors: true }
+      );
       expect(result).toEqual(mockCalculation);
     });
 
@@ -202,10 +210,14 @@ describe('QuotationsService', () => {
       const items = [{ productId: 5, quantity: 10 }];
       await quotationsService.calculateQuote(items, { shippingMethod: 'economy' });
 
-      expect(mockApi.post).toHaveBeenCalledWith('/quotations/calculate', {
-        items,
-        shippingMethod: 'economy',
-      });
+      expect(mockApi.post).toHaveBeenCalledWith(
+        '/quotations/calculate',
+        {
+          items,
+          shippingMethod: 'economy',
+        },
+        { handlesErrors: true }
+      );
     });
 
     it('should throw when response is unsuccessful', async () => {
@@ -384,7 +396,9 @@ describe('QuotationsService', () => {
 
       const result = await quotationsService.compareSupplierQuotes(requestData);
 
-      expect(mockApi.post).toHaveBeenCalledWith('/quotations/compare-suppliers', requestData);
+      expect(mockApi.post).toHaveBeenCalledWith('/quotations/compare-suppliers', requestData, {
+        handlesErrors: true,
+      });
       expect(result.quotes).toHaveLength(2);
       expect(result.productId).toBe(5);
     });
@@ -401,7 +415,9 @@ describe('QuotationsService', () => {
 
       await quotationsService.compareSupplierQuotes(requestData);
 
-      expect(mockApi.post).toHaveBeenCalledWith('/quotations/compare-suppliers', requestData);
+      expect(mockApi.post).toHaveBeenCalledWith('/quotations/compare-suppliers', requestData, {
+        handlesErrors: true,
+      });
     });
 
     it('should throw when response is unsuccessful', async () => {

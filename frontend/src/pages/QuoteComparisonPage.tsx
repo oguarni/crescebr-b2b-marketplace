@@ -36,6 +36,7 @@ import {
 } from '@mui/icons-material';
 import { SelectChangeEvent } from '@mui/material/Select';
 import { quotationsService, type SupplierQuote } from '../services/quotationsService';
+import { productsService } from '../services/productsService';
 import { Product } from '@shared/types';
 import { useProducts } from '../hooks';
 import toast from 'react-hot-toast';
@@ -46,7 +47,7 @@ import { ProductThumbnail } from '../components/ProductThumbnail';
 import { usePricingPolicy } from '../hooks/usePricingPolicy';
 import { categoryLabel } from '../utils/catalogLabels';
 import { formatBRL, formatPercent } from '../utils/currency';
-import { getOrderStep } from '../utils/orderQuantity';
+import { MAX_QUANTITY } from '../utils/orderQuantity';
 import { sectorLabel } from '../utils/companyVerification';
 import type { TranslationKey } from '../locales';
 
@@ -100,6 +101,7 @@ const QuoteComparisonPage: React.FC = () => {
       return;
     }
 
+    discardQuotes();
     setLoading(true);
     try {
       const response = await quotationsService.compareSupplierQuotes({
@@ -142,12 +144,32 @@ const QuoteComparisonPage: React.FC = () => {
       ? t('productDetail.tierRange', { min: tier.minQuantity, max: tier.maxQuantity })
       : t('productDetail.tierFrom', { min: tier.minQuantity });
 
-  /** Adds the compared product, in the compared amount, to the buyer's quotation request. */
-  const handleRequestQuote = (productId: number) => {
-    const product = products.find(candidate => candidate.id === productId);
-    if (!product) return;
-    addItem(product, Math.ceil(quantity / getOrderStep(product)));
-    navigate('/quotation-request');
+  /** Offers belong to the criteria they were priced with, so an edit discards them. */
+  const discardQuotes = () => {
+    setQuotes([]);
+    setExpandedQuote(null);
+  };
+
+  /** Adds the offered product, in the amount the offer was priced for, to the buyer's request. */
+  const handleRequestQuote = async (quote: NonNullable<SupplierQuote['quote']>) => {
+    try {
+      // Offers cover the whole category, which can go past the products listed above.
+      const product =
+        products.find(candidate => candidate.id === quote.productId) ??
+        (await productsService.getProductById(quote.productId));
+      addItem(product, quote.quantity);
+      navigate('/quotation-request');
+    } catch {
+      toast.error(t('quoteComparison.toast.productUnavailable'));
+    }
+  };
+
+  /** The API explains a refused offer in English; only a minimum order is worth detailing. */
+  const quoteErrorLabel = (error: string | undefined) => {
+    const minimum = error?.match(/minimum order quantity is (\d+)/i)?.[1];
+    return minimum
+      ? t('quoteComparison.toast.minQuantity', { quantity: minimum })
+      : t('quoteComparison.quoteError');
   };
 
   const getBestQuote = () => {
@@ -208,12 +230,13 @@ const QuoteComparisonPage: React.FC = () => {
                   label={t('quoteComparison.product')}
                   onChange={e => {
                     const product = products.find(p => p.id === e.target.value);
+                    discardQuotes();
                     setSelectedProduct(product || null);
                     if (product?.minimumOrderQuantity && quantity < product.minimumOrderQuantity) {
                       setQuantity(product.minimumOrderQuantity);
                     }
                   }}
-                  disabled={loadingProducts}
+                  disabled={loading}
                 >
                   {products.map(product => (
                     <MenuItem key={product.id} value={product.id}>
@@ -230,11 +253,14 @@ const QuoteComparisonPage: React.FC = () => {
                 label={t('quoteComparison.quantity')}
                 type='number'
                 value={quantity}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  setQuantity(Math.max(1, parseInt(e.target.value) || 1))
-                }
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                  discardQuotes();
+                  setQuantity(Math.min(MAX_QUANTITY, Math.max(1, parseInt(e.target.value) || 1)));
+                }}
+                disabled={loading}
                 inputProps={{
                   min: selectedProduct?.minimumOrderQuantity || 1,
+                  max: MAX_QUANTITY,
                   step: 1,
                 }}
               />
@@ -252,9 +278,11 @@ const QuoteComparisonPage: React.FC = () => {
                 fullWidth
                 label={t('quoteComparison.locationLabel')}
                 value={buyerLocation}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  setBuyerLocation(e.target.value)
-                }
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                  discardQuotes();
+                  setBuyerLocation(e.target.value);
+                }}
+                disabled={loading}
                 placeholder={t('quoteComparison.locationPlaceholder')}
               />
             </Grid>
@@ -268,7 +296,9 @@ const QuoteComparisonPage: React.FC = () => {
                   labelId='comparison-shipping-label'
                   value={shippingMethod}
                   label={t('quoteComparison.shippingMethod')}
+                  disabled={loading}
                   onChange={(e: SelectChangeEvent<string>) => {
+                    discardQuotes();
                     switch (e.target.value) {
                       case 'standard':
                       case 'express':
@@ -533,7 +563,7 @@ const QuoteComparisonPage: React.FC = () => {
                             <>
                               <TableCell align='center' {...{ colSpan: 5 }}>
                                 <Alert severity='error' sx={{ width: 'fit-content', mx: 'auto' }}>
-                                  {supplierQuote.error || t('quoteComparison.quoteError')}
+                                  {quoteErrorLabel(supplierQuote.error)}
                                 </Alert>
                               </TableCell>
                             </>
@@ -606,9 +636,7 @@ const QuoteComparisonPage: React.FC = () => {
                                       variant='contained'
                                       startIcon={<RequestQuote />}
                                       size='small'
-                                      onClick={() =>
-                                        handleRequestQuote(supplierQuote.quote!.productId)
-                                      }
+                                      onClick={() => handleRequestQuote(supplierQuote.quote!)}
                                       sx={{ mt: 2 }}
                                     >
                                       {t('quoteComparison.requestQuote')}

@@ -1,5 +1,8 @@
 import { Product } from '@shared/types';
 
+/** Largest amount a quantity field accepts; far beyond any order this catalog takes. */
+export const MAX_QUANTITY = 999_999;
+
 /**
  * Resolves the order step for a product, which is its minimum order quantity
  * (MOQ). Buyers add and adjust quantities in whole multiples of this step, so a

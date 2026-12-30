@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Container,
@@ -70,33 +70,36 @@ const QuotationRequestPage: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [priceCalculations, setPriceCalculations] = useState<QuoteComparisonResult | null>(null);
   const [isCalculating, setIsCalculating] = useState(false);
-
-  const calculateRealTimePricing = useCallback(async () => {
-    // The pricing API needs an account; a visitor sees list prices until signing in.
-    if (items.length === 0 || !isAuthenticated) {
-      setPriceCalculations(null);
-      return;
-    }
-
-    setIsCalculating(true);
-    try {
-      const calculationItems = items.map(item => ({
-        productId: item.productId,
-        quantity: item.quantity,
-      }));
-
-      const response = await quotationsService.calculateQuote(calculationItems);
-      setPriceCalculations(response.calculations);
-    } catch (error) {
-      browserLogger.error('Failed to calculate pricing', { error });
-    } finally {
-      setIsCalculating(false);
-    }
-  }, [items, isAuthenticated]);
+  const [pricingFailed, setPricingFailed] = useState(false);
 
   useEffect(() => {
-    calculateRealTimePricing();
-  }, [calculateRealTimePricing]);
+    // Shown prices must match the quantities beside them: the last estimate goes
+    // away as soon as they change, and an answer to an older request is ignored.
+    let current = true;
+    setPriceCalculations(null);
+    setPricingFailed(false);
+    // The pricing API needs an account; a visitor sees list prices until signing in.
+    const canPrice = items.length > 0 && isAuthenticated;
+    setIsCalculating(canPrice);
+    if (!canPrice) return;
+
+    quotationsService
+      .calculateQuote(items.map(({ productId, quantity }) => ({ productId, quantity })))
+      .then(response => {
+        if (current) setPriceCalculations(response.calculations);
+      })
+      .catch(error => {
+        browserLogger.error('Failed to calculate pricing', { error });
+        if (current) setPricingFailed(true);
+      })
+      .finally(() => {
+        if (current) setIsCalculating(false);
+      });
+
+    return () => {
+      current = false;
+    };
+  }, [items, isAuthenticated]);
 
   const handleQuantityChange = (itemId: number, newQuantity: number) => {
     if (newQuantity <= 0) {
@@ -111,11 +114,6 @@ const QuotationRequestPage: React.FC = () => {
   };
 
   const handleSubmitQuotationRequest = async () => {
-    if (!isAuthenticated) {
-      navigate('/login', { state: { from: { pathname: '/quotation-request' } } });
-      return;
-    }
-
     if (user?.role !== 'customer') {
       toast.error(t('quotationRequest.toast.customersOnly'));
       return;
@@ -518,6 +516,10 @@ const QuotationRequestPage: React.FC = () => {
                     </Typography>
                   )}
                 </Box>
+              )}
+
+              {pricingFailed && (
+                <Alert severity='warning'>{t('quotationDetail.pricingError')}</Alert>
               )}
 
               <Divider sx={{ my: 2 }} />

@@ -82,7 +82,9 @@ class ProductsService {
   }
 
   async getProductById(id: number): Promise<Product> {
-    const response = await apiService.get<ApiResponse<Product>>(`/products/${id}`);
+    const response = await apiService.get<ApiResponse<Product>>(`/products/${id}`, {
+      handlesErrors: true,
+    });
 
     if (!response.success || !response.data) {
       throw new Error(response.error || 'Failed to fetch product');

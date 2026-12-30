@@ -12,6 +12,7 @@ import {
 vi.mock('../../services/productsService', () => ({
   productsService: {
     getAllProducts: vi.fn(),
+    getProductById: vi.fn(),
   },
 }));
 
@@ -319,7 +320,7 @@ describe('QuoteComparisonPage', () => {
         {
           supplier: mockQuotes.quotes[0].supplier,
           quote: null,
-          error: 'Fornecedor indisponível',
+          error: 'Minimum order quantity is 500 units',
         },
       ],
     };
@@ -345,7 +346,7 @@ describe('QuoteComparisonPage', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText('Fornecedor indisponível')).toBeInTheDocument();
+      expect(screen.getByText('Quantidade mínima é 500 unidades')).toBeInTheDocument();
     });
   });
 
@@ -399,12 +400,19 @@ describe('QuoteComparisonPage', () => {
     });
   });
 
-  const expandFirstQuote = async () => {
+  const expandFirstQuote = async (offer: { productId?: number } = {}) => {
     vi.mocked(productsService.getAllProducts).mockResolvedValue({
       products: mockProducts,
       pagination: { total: 2, page: 1, limit: 100, totalPages: 1 },
     });
-    vi.mocked(quotationsService.compareSupplierQuotes).mockResolvedValue(mockQuotes);
+    vi.mocked(quotationsService.compareSupplierQuotes).mockResolvedValue({
+      ...mockQuotes,
+      quantity: 120,
+      quotes: mockQuotes.quotes.map(entry => ({
+        ...entry,
+        quote: entry.quote && { ...entry.quote, quantity: 120, ...offer },
+      })),
+    });
     await renderPage();
 
     fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Produto' }));
@@ -417,13 +425,54 @@ describe('QuoteComparisonPage', () => {
     await screen.findByText('Faixa de Desconto');
   };
 
-  it('adds the compared product and amount to the quotation request', async () => {
-    await expandFirstQuote();
+  const requestQuote = () =>
     fireEvent.click(screen.getByRole('button', { name: 'Solicitar Cotação' }));
 
-    // 120 units of a product sold in steps of 50 are three steps.
-    expect(mockAddItem).toHaveBeenCalledWith(mockProducts[0], 3);
-    expect(mockNavigate).toHaveBeenCalledWith('/quotation-request');
+  it('requests exactly the amount the offer was priced for', async () => {
+    await expandFirstQuote();
+    expect(quotationsService.compareSupplierQuotes).toHaveBeenCalledWith(
+      expect.objectContaining({ productId: 1, quantity: 120 })
+    );
+    requestQuote();
+
+    // 120 is not a multiple of the 50-unit minimum; rounding it would change the price.
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/quotation-request'));
+    expect(mockAddItem).toHaveBeenCalledExactlyOnceWith(mockProducts[0], 120);
+  });
+
+  it('discards the offers when the quantity they were priced for changes', async () => {
+    await expandFirstQuote();
+    fireEvent.change(screen.getByLabelText('Quantidade'), { target: { value: '240' } });
+    expect(screen.queryByText('Fornecedor A')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Solicitar Cotação' })).not.toBeInTheDocument();
+  });
+
+  it('caps the quantity', async () => {
+    await expandFirstQuote();
+    fireEvent.change(screen.getByLabelText('Quantidade'), { target: { value: '100000000' } });
+    expect(screen.getByLabelText('Quantidade')).toHaveValue(999999);
+  });
+
+  it('loads an offered product that is not among the listed ones', async () => {
+    const unlisted = { ...mockProducts[0], id: 900 };
+    vi.mocked(productsService.getProductById).mockResolvedValue(unlisted);
+    await expandFirstQuote({ productId: 900 });
+    requestQuote();
+
+    await waitFor(() => expect(mockAddItem).toHaveBeenCalledWith(unlisted, 120));
+    expect(productsService.getProductById).toHaveBeenCalledWith(900);
+  });
+
+  it('says so when the offered product cannot be loaded', async () => {
+    const toast = (await import('react-hot-toast')).default;
+    vi.mocked(productsService.getProductById).mockRejectedValue(new Error('gone'));
+    await expandFirstQuote({ productId: 900 });
+    requestQuote();
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Este produto não está mais disponível')
+    );
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('offers no request action to an administrator', async () => {

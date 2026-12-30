@@ -196,7 +196,8 @@ const AdminTransactionMonitoringPage: React.FC = () => {
       const dayOrders = transactionData.orders.filter(
         order => order.createdAt.split('T')[0] === date
       );
-      const revenue = dayOrders.reduce((sum, order) => sum + order.totalAmount, 0);
+      // PostgreSQL decimals arrive as text, and adding text joins it.
+      const revenue = dayOrders.reduce((sum, order) => sum + Number(order.totalAmount), 0);
 
       return {
         // The day is a UTC date; formatting it in Brazil's time would show the day before.

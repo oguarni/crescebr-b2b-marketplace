@@ -15,9 +15,6 @@ import {
   TableCell,
   TableRow,
   IconButton,
-  Step,
-  StepLabel,
-  Stepper,
 } from '@mui/material';
 import {
   ArrowBack,
@@ -30,17 +27,11 @@ import {
 import { ordersService } from '../services/ordersService';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
-import type { TranslationKey } from '../locales';
 import { formatBRL, formatPercent } from '../utils/currency';
+import { getStatusColor, translateStatus } from '../utils/quotationStatus';
 import { BELOW_APP_BAR } from '../utils/stickyOffset';
 import { useQuotation, useQuoteCalculation } from '../hooks';
 import toast from 'react-hot-toast';
-
-const STEP_KEYS: TranslationKey[] = [
-  'quotationDetail.stepSelectItems',
-  'quotationDetail.stepReviewPricing',
-  'quotationDetail.stepConfirm',
-];
 
 const QuotationDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -194,21 +185,12 @@ const QuotationDetailPage: React.FC = () => {
               {t('quotationDetail.title', { id: String(quotation.id) })}
             </Typography>
           </Box>
+          <Chip
+            label={translateStatus(t, quotation.status)}
+            color={getStatusColor(quotation.status)}
+            size='small'
+          />
         </Box>
-
-        {quotation.status !== 'rejected' && (
-          <Stepper
-            alternativeLabel
-            activeStep={quotation.status === 'completed' ? STEP_KEYS.length : 1}
-            sx={{ pb: 1.5, pt: 0.5 }}
-          >
-            {STEP_KEYS.map(key => (
-              <Step key={key}>
-                <StepLabel>{t(key)}</StepLabel>
-              </Step>
-            ))}
-          </Stepper>
-        )}
       </Box>
 
       {/* Main Content */}

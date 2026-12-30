@@ -225,7 +225,7 @@ describe('ProductsService', () => {
 
       const result = await productsService.getProductById(1);
 
-      expect(mockApi.get).toHaveBeenCalledWith('/products/1');
+      expect(mockApi.get).toHaveBeenCalledWith('/products/1', { handlesErrors: true });
       expect(result).toEqual(mockProduct);
     });
 

@@ -4,8 +4,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import AdminTransactionMonitoringPage from '../AdminTransactionMonitoringPage';
 
 vi.mock('recharts', () => ({
-  LineChart: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid='line-chart'>{children}</div>
+  LineChart: ({ children, data }: { children: React.ReactNode; data: unknown }) => (
+    <div data-testid='line-chart' data-points={JSON.stringify(data)}>
+      {children}
+    </div>
   ),
   Line: () => <div />,
   XAxis: () => <div />,
@@ -105,7 +107,7 @@ describe('AdminTransactionMonitoringPage', () => {
     expect(screen.getByText('Valor Médio do Pedido')).toBeInTheDocument();
     expect(screen.getByText('Taxa de Conclusão')).toBeInTheDocument();
     expect(screen.getByText('2')).toBeInTheDocument(); // totalOrders
-    // No growth figure: the API returns no previous period to compare with.
+    // No growth figure: /admin/transactions returns no earlier period to compare with.
     expect(screen.queryByText(/^\+[\d.,]+%$/)).not.toBeInTheDocument();
   });
 
@@ -117,6 +119,24 @@ describe('AdminTransactionMonitoringPage', () => {
       expect(screen.getByTestId('line-chart')).toBeInTheDocument();
     });
     expect(screen.getByTestId('pie-chart')).toBeInTheDocument();
+  });
+
+  it('adds up decimals that PostgreSQL sends as text', async () => {
+    const createdAt = new Date().toISOString();
+    mockAdminRequest.mockResolvedValue({
+      data: {
+        ...mockTransactionData,
+        orders: ['10.00', '20.00'].map((totalAmount, index) => ({
+          ...mockTransactionData.orders[index],
+          totalAmount,
+          createdAt,
+        })),
+      },
+    });
+    render(<AdminTransactionMonitoringPage />);
+
+    const points = JSON.parse((await screen.findByTestId('line-chart')).dataset.points!);
+    expect(points.at(-1)).toMatchObject({ revenue: 30, orders: 2 });
   });
 
   it('displays transactions table with order data', async () => {
@@ -253,7 +273,16 @@ describe('AdminTransactionMonitoringPage', () => {
 
     expect(click).toHaveBeenCalled();
     expect(global.URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock-url');
-    expect(exported?.size).toBeGreaterThan(0);
+    const csv = await new Promise<string>(resolve => {
+      const reader = new window.FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsText(exported!);
+    });
+    const [header, firstRow] = csv.replace(/^\uFEFF/, '').split('\n');
+    expect(header).toMatch(/^"ID do Pedido","Empresa","Status","Valor Total"/);
+    expect(firstRow).toMatch(
+      /^"abc12345-6789-0000-1111-222233334444","Buyer Corp","Entregue","5000"/
+    );
     click.mockRestore();
   });
 

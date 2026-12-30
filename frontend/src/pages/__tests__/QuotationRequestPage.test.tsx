@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BrowserRouter } from 'react-router-dom';
 import QuotationRequestPage from '../QuotationRequestPage';
@@ -611,6 +611,63 @@ describe('QuotationRequestPage', () => {
           /Calculando preços com descontos por volume|Preços com desconto por volume aplicado/i
         )
       ).toBeInTheDocument();
+    });
+  });
+
+  describe('Prices beside changed quantities', () => {
+    const estimate = (grandTotal: number) =>
+      ({ calculations: { items: [], totalSavings: 0, grandTotal } }) as never;
+    const page = (
+      <BrowserRouter>
+        <QuotationRequestPage />
+      </BrowserRouter>
+    );
+    const changeQuantity = () => {
+      mockQuotationContext.items = mockQuotationItems.map(item => ({
+        ...item,
+        quantity: item.quantity * 2,
+      }));
+    };
+
+    beforeEach(() => {
+      mockQuotationContext.items = mockQuotationItems;
+      mockQuotationContext.totalItems = 35;
+    });
+
+    it('ignores an answer that arrives after a newer one', async () => {
+      let answerFirst: (value: never) => void = () => {};
+      vi.mocked(quotationsService.calculateQuote)
+        .mockReturnValueOnce(new Promise(resolve => (answerFirst = resolve)))
+        .mockResolvedValueOnce(estimate(222));
+      const { rerender } = render(page);
+      changeQuantity();
+      rerender(
+        <BrowserRouter>
+          <QuotationRequestPage />
+        </BrowserRouter>
+      );
+      expect(await screen.findByText(/222,00/)).toBeInTheDocument();
+
+      await act(async () => answerFirst(estimate(111)));
+      expect(screen.queryByText(/111,00/)).not.toBeInTheDocument();
+      expect(screen.getByText(/222,00/)).toBeInTheDocument();
+    });
+
+    it('drops the old estimate and says so when the new one fails', async () => {
+      vi.mocked(quotationsService.calculateQuote)
+        .mockResolvedValueOnce(estimate(111))
+        .mockRejectedValueOnce(new Error('offline'));
+      const { rerender } = render(page);
+      expect(await screen.findByText(/111,00/)).toBeInTheDocument();
+      changeQuantity();
+      rerender(
+        <BrowserRouter>
+          <QuotationRequestPage />
+        </BrowserRouter>
+      );
+
+      expect(await screen.findByText(/Não foi possível calcular os preços/)).toBeInTheDocument();
+      expect(screen.queryByText(/111,00/)).not.toBeInTheDocument();
     });
   });
 

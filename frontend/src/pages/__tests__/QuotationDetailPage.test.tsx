@@ -194,18 +194,22 @@ describe('QuotationDetailPage', () => {
       expect(screen.queryByText('Verificada')).not.toBeInTheDocument();
     });
 
+    // An administrator can complete a quotation without an order, so the page
+    // states the status and does not claim that the buyer confirmed anything.
     it.each([
-      ['processed', 1],
-      ['completed', 3],
-      ['rejected', 0],
-    ])('marks the steps already done of a %s quotation', (status, done) => {
+      ['pending', 'Pendente'],
+      ['processed', 'Processada'],
+      ['completed', 'Concluída'],
+      ['rejected', 'Rejeitada'],
+    ])('shows the status of a %s quotation', (status, label) => {
       mockUseQuotation.mockReturnValue({
         quotation: { ...mockQuotation, status },
         loading: false,
         error: null,
       });
       renderPage();
-      expect(screen.queryAllByTestId('CheckCircleIcon')).toHaveLength(done);
+      expect(screen.getByText(label)).toBeInTheDocument();
+      expect(screen.queryByText('Confirmar')).not.toBeInTheDocument();
     });
 
     it('shows error alert when error occurs', () => {
