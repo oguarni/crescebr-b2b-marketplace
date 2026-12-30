@@ -25,6 +25,19 @@ const numberCell = (value: number | string | undefined | null): string =>
   value === undefined || value === null || value === '' ? '""' : `"${Number(value)}"`;
 
 /**
+ * A header row plus data rows as CSV, every cell quoted: a comma in a company
+ * name stays in its column and text that looks like a formula stays text.
+ *
+ * @example toCsv(['id', 'total'], [['A1', 10]]); // '"id","total"\n"A1","10"'
+ */
+export const toCsv = (header: string[], rows: Array<Array<string | number>>): string =>
+  [header, ...rows]
+    .map(row =>
+      row.map(cell => (typeof cell === 'number' ? numberCell(cell) : textCell(cell))).join(',')
+    )
+    .join('\n');
+
+/**
  * Serialises products in the importer's format, so an export can be edited and
  * imported back. Every cell is quoted and inner quotes are doubled.
  *

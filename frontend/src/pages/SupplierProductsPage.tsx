@@ -5,7 +5,6 @@ import {
   Button,
   CircularProgress,
   Container,
-  Fab,
   Tab,
   Tabs,
   Typography,
@@ -216,20 +215,6 @@ const SupplierProductsPage: React.FC = () => {
         onClose={() => setDialogOpen(false)}
         onSave={handleSave}
       />
-
-      <Fab
-        color='primary'
-        aria-label={t('supplierProducts.addProductAria')}
-        sx={{
-          position: 'fixed',
-          right: 16,
-          // Clear of the phone bottom navigation.
-          bottom: { xs: 'calc(80px + env(safe-area-inset-bottom))', md: 16 },
-        }}
-        onClick={handleCreate}
-      >
-        <Add />
-      </Fab>
     </Container>
   );
 };

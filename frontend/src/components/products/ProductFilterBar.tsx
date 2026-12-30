@@ -72,8 +72,11 @@ export const ProductFilterBar: React.FC<ProductFilterBarProps> = ({
 
           <Grid size={{ xs: 12, sm: 3 }}>
             <FormControl fullWidth>
-              <InputLabel>{t('supplierProducts.filters.category')}</InputLabel>
+              <InputLabel id='product-filter-category'>
+                {t('supplierProducts.filters.category')}
+              </InputLabel>
               <Select
+                labelId='product-filter-category'
                 value={filters.category}
                 label={t('supplierProducts.filters.category')}
                 onChange={e => onFilterChange('category', e.target.value)}
@@ -92,8 +95,11 @@ export const ProductFilterBar: React.FC<ProductFilterBarProps> = ({
 
           <Grid size={{ xs: 12, sm: 3 }}>
             <FormControl fullWidth>
-              <InputLabel>{t('supplierProducts.filters.availability')}</InputLabel>
+              <InputLabel id='product-filter-availability'>
+                {t('supplierProducts.filters.availability')}
+              </InputLabel>
               <Select
+                labelId='product-filter-availability'
                 value={filters.availability}
                 label={t('supplierProducts.filters.availability')}
                 onChange={e => onFilterChange('availability', e.target.value)}

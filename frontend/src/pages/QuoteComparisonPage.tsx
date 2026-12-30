@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Container,
   Typography,
@@ -22,8 +23,6 @@ import {
   Alert,
   CircularProgress,
   Rating,
-  Divider,
-  Avatar,
   IconButton,
   Collapse,
 } from '@mui/material';
@@ -33,15 +32,21 @@ import {
   Business,
   ExpandMore,
   ExpandLess,
-  ShoppingCart,
+  RequestQuote,
 } from '@mui/icons-material';
 import { SelectChangeEvent } from '@mui/material/Select';
-import { quotationsService } from '../services/quotationsService';
+import { quotationsService, type SupplierQuote } from '../services/quotationsService';
 import { Product } from '@shared/types';
 import { useProducts } from '../hooks';
 import toast from 'react-hot-toast';
-import { useT } from '../contexts/LanguageContext';
+import { useAuth } from '../contexts/AuthContext';
+import { useLanguage } from '../contexts/LanguageContext';
+import { useQuotationRequest } from '../contexts/QuotationContext';
+import { ProductThumbnail } from '../components/ProductThumbnail';
 import { usePricingPolicy } from '../hooks/usePricingPolicy';
+import { categoryLabel } from '../utils/catalogLabels';
+import { formatBRL, formatPercent } from '../utils/currency';
+import { getOrderStep } from '../utils/orderQuantity';
 import { sectorLabel } from '../utils/companyVerification';
 import type { TranslationKey } from '../locales';
 
@@ -51,33 +56,13 @@ const SHIPPING_LABEL_KEYS: Record<'standard' | 'express' | 'economy', Translatio
   economy: 'quoteComparison.shippingEconomy',
 };
 
-interface SupplierQuote {
-  supplier: {
-    id: number;
-    companyName: string;
-    corporateName: string;
-    averageRating?: number;
-    totalRatings?: number;
-    industrySector: string;
-  };
-  quote: {
-    productId: number;
-    basePrice: number;
-    quantity: number;
-    tierDiscount: number;
-    unitPriceAfterDiscount: number;
-    subtotal: number;
-    shippingCost: number;
-    tax: number;
-    total: number;
-    savings: number;
-    appliedTier: Record<string, unknown> | null;
-  } | null;
-  error?: string;
-}
-
 const QuoteComparisonPage: React.FC = () => {
-  const t = useT();
+  const { t, language } = useLanguage();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const { addItem } = useQuotationRequest();
+  // The page is also open to administrators, who never place a request.
+  const canRequestQuote = user?.role === 'customer';
   const productFilters = useMemo(() => ({ limit: 100 }), []);
   const {
     products,
@@ -88,8 +73,8 @@ const QuoteComparisonPage: React.FC = () => {
   });
 
   useEffect(() => {
-    if (productsError) toast.error('Erro ao carregar produtos');
-  }, [productsError]);
+    if (productsError) toast.error(t('quoteComparison.toast.productsError'));
+  }, [productsError, t]);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [quantity, setQuantity] = useState<number>(1);
   const [buyerLocation, setBuyerLocation] = useState<string>('');
@@ -102,12 +87,7 @@ const QuoteComparisonPage: React.FC = () => {
 
   const handleCompareQuotes = async () => {
     if (!selectedProduct) {
-      toast.error('Por favor, selecione um produto');
-      return;
-    }
-
-    if (quantity < 1) {
-      toast.error('Quantidade deve ser maior que zero');
+      toast.error(t('quoteComparison.toast.selectProduct'));
       return;
     }
 
@@ -132,7 +112,7 @@ const QuoteComparisonPage: React.FC = () => {
       setQuotes(response.quotes);
 
       if (response.quotes.length === 0) {
-        toast('Nenhum fornecedor encontrado para este produto');
+        toast(t('quoteComparison.toast.noSuppliers'));
       } else {
         toast.success(
           response.quotes.length === 1
@@ -147,17 +127,6 @@ const QuoteComparisonPage: React.FC = () => {
     }
   };
 
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-    }).format(price);
-  };
-
-  const formatPercentage = (value: number) => {
-    return `${(value * 100).toFixed(1)}%`;
-  };
-
   // Delivery times come from the admin-editable settings, so the label always
   // states the time the quote was priced with.
   const policy = usePricingPolicy();
@@ -166,6 +135,19 @@ const QuoteComparisonPage: React.FC = () => {
     const name = t(SHIPPING_LABEL_KEYS[method]);
     const days = policy?.shippingMethods[method].deliveryDays;
     return days ? t('quoteComparison.shippingWithDays', { name, days }) : name;
+  };
+
+  const tierLabel = (tier: { minQuantity: number; maxQuantity: number | null }) =>
+    tier.maxQuantity
+      ? t('productDetail.tierRange', { min: tier.minQuantity, max: tier.maxQuantity })
+      : t('productDetail.tierFrom', { min: tier.minQuantity });
+
+  /** Adds the compared product, in the compared amount, to the buyer's quotation request. */
+  const handleRequestQuote = (productId: number) => {
+    const product = products.find(candidate => candidate.id === productId);
+    if (!product) return;
+    addItem(product, Math.ceil(quantity / getOrderStep(product)));
+    navigate('/quotation-request');
   };
 
   const getBestQuote = () => {
@@ -193,7 +175,7 @@ const QuoteComparisonPage: React.FC = () => {
         >
           <CircularProgress />
           <Typography sx={{ mt: 2 }} color='text.secondary'>
-            Carregando produtos...
+            {t('quoteComparison.loadingProducts')}
           </Typography>
         </Box>
       </Container>
@@ -203,7 +185,7 @@ const QuoteComparisonPage: React.FC = () => {
   return (
     <Container maxWidth='lg'>
       <Box sx={{ mb: 4 }}>
-        <Typography variant='h4' gutterBottom>
+        <Typography variant='h4' component='h1' gutterBottom>
           {t('quoteComparison.title')}
         </Typography>
         <Typography variant='body1' color='text.secondary'>
@@ -217,10 +199,13 @@ const QuoteComparisonPage: React.FC = () => {
           <Grid container spacing={3}>
             <Grid size={{ xs: 12, md: 4 }}>
               <FormControl fullWidth>
-                <InputLabel>Produto</InputLabel>
+                <InputLabel id='comparison-product-label'>
+                  {t('quoteComparison.product')}
+                </InputLabel>
                 <Select
+                  labelId='comparison-product-label'
                   value={selectedProduct?.id || ''}
-                  label='Produto'
+                  label={t('quoteComparison.product')}
                   onChange={e => {
                     const product = products.find(p => p.id === e.target.value);
                     setSelectedProduct(product || null);
@@ -242,7 +227,7 @@ const QuoteComparisonPage: React.FC = () => {
             <Grid size={{ xs: 12, md: 2 }}>
               <TextField
                 fullWidth
-                label='Quantidade'
+                label={t('quoteComparison.quantity')}
                 type='number'
                 value={quantity}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
@@ -270,7 +255,7 @@ const QuoteComparisonPage: React.FC = () => {
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                   setBuyerLocation(e.target.value)
                 }
-                placeholder='Ex: Curitiba'
+                placeholder={t('quoteComparison.locationPlaceholder')}
               />
             </Grid>
 
@@ -310,7 +295,7 @@ const QuoteComparisonPage: React.FC = () => {
                 disabled={loading || !selectedProduct}
                 sx={{ height: '56px' }}
               >
-                {loading ? <CircularProgress size={20} /> : 'Comparar'}
+                {loading ? <CircularProgress size={20} /> : t('quoteComparison.compare')}
               </Button>
             </Grid>
           </Grid>
@@ -322,18 +307,13 @@ const QuoteComparisonPage: React.FC = () => {
         <Card sx={{ mb: 4 }}>
           <CardContent>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-              <Avatar
-                src={selectedProduct.imageUrl}
-                alt={selectedProduct.name}
-                variant='rounded'
-                sx={{ width: 80, height: 80 }}
-              />
+              <ProductThumbnail product={selectedProduct} size={80} />
               <Box sx={{ flex: 1 }}>
                 <Typography variant='h6'>{selectedProduct.name}</Typography>
                 <Typography variant='body2' color='text.secondary' sx={{ mb: 1 }}>
                   {selectedProduct.description}
                 </Typography>
-                <Chip label={selectedProduct.category} size='small' />
+                <Chip label={categoryLabel(t, selectedProduct.category)} size='small' />
                 {selectedProduct.minimumOrderQuantity && (
                   <Chip
                     label={`MOQ: ${selectedProduct.minimumOrderQuantity}`}
@@ -345,7 +325,7 @@ const QuoteComparisonPage: React.FC = () => {
               </Box>
               <Box sx={{ textAlign: 'right' }}>
                 <Typography variant='h6' color='primary'>
-                  {formatPrice(selectedProduct.price)}
+                  {formatBRL(selectedProduct.price)}
                 </Typography>
                 <Typography variant='caption' color='text.secondary'>
                   {t('quoteComparison.basePrice')}
@@ -379,7 +359,7 @@ const QuoteComparisonPage: React.FC = () => {
                 <Grid size={{ xs: 12, sm: 3 }}>
                   <Box sx={{ textAlign: 'center' }}>
                     <Typography variant='h4' color='success.main'>
-                      {bestQuote ? formatPrice(bestQuote.quote!.total) : 'N/A'}
+                      {bestQuote ? formatBRL(bestQuote.quote!.total) : '—'}
                     </Typography>
                     <Typography variant='body2' color='text.secondary'>
                       {t('quoteComparison.bestPrice')}
@@ -389,10 +369,10 @@ const QuoteComparisonPage: React.FC = () => {
                 <Grid size={{ xs: 12, sm: 3 }}>
                   <Box sx={{ textAlign: 'center' }}>
                     <Typography variant='h4' color='info.main'>
-                      {bestQuote ? formatPrice(bestQuote.quote!.savings) : 'N/A'}
+                      {bestQuote ? formatBRL(bestQuote.quote!.savings) : '—'}
                     </Typography>
                     <Typography variant='body2' color='text.secondary'>
-                      Maior economia
+                      {t('quoteComparison.biggestSavings')}
                     </Typography>
                   </Box>
                 </Grid>
@@ -513,14 +493,14 @@ const QuoteComparisonPage: React.FC = () => {
                                 align='right'
                                 sx={{ display: { xs: 'none', md: 'table-cell' } }}
                               >
-                                {formatPrice(supplierQuote.quote.unitPriceAfterDiscount)}
+                                {formatBRL(supplierQuote.quote.unitPriceAfterDiscount)}
                               </TableCell>
                               <TableCell
                                 align='right'
                                 sx={{ display: { xs: 'none', md: 'table-cell' } }}
                               >
                                 <Chip
-                                  label={formatPercentage(supplierQuote.quote.tierDiscount)}
+                                  label={formatPercent(supplierQuote.quote.tierDiscount, language)}
                                   size='small'
                                   color={
                                     supplierQuote.quote.tierDiscount > 0 ? 'success' : 'default'
@@ -531,13 +511,13 @@ const QuoteComparisonPage: React.FC = () => {
                                 align='right'
                                 sx={{ display: { xs: 'none', md: 'table-cell' } }}
                               >
-                                {formatPrice(supplierQuote.quote.subtotal)}
+                                {formatBRL(supplierQuote.quote.subtotal)}
                               </TableCell>
                               <TableCell
                                 align='right'
                                 sx={{ display: { xs: 'none', md: 'table-cell' } }}
                               >
-                                {formatPrice(supplierQuote.quote.shippingCost)}
+                                {formatBRL(supplierQuote.quote.shippingCost)}
                               </TableCell>
                               <TableCell align='right'>
                                 <Typography
@@ -545,7 +525,7 @@ const QuoteComparisonPage: React.FC = () => {
                                   fontWeight='bold'
                                   color={supplierQuote === bestQuote ? 'success.main' : 'inherit'}
                                 >
-                                  {formatPrice(supplierQuote.quote.total)}
+                                  {formatBRL(supplierQuote.quote.total)}
                                 </Typography>
                               </TableCell>
                             </>
@@ -565,6 +545,10 @@ const QuoteComparisonPage: React.FC = () => {
                                 setExpandedQuote(expandedQuote === index ? null : index)
                               }
                               disabled={!supplierQuote.quote}
+                              aria-expanded={expandedQuote === index}
+                              aria-label={t('quoteComparison.showDetails', {
+                                supplier: supplierQuote.supplier.companyName,
+                              })}
                             >
                               {expandedQuote === index ? <ExpandLess /> : <ExpandMore />}
                             </IconButton>
@@ -583,57 +567,53 @@ const QuoteComparisonPage: React.FC = () => {
                                         {t('quoteComparison.basePriceTitle')}
                                       </Typography>
                                       <Typography variant='body2' fontWeight='medium'>
-                                        {formatPrice(supplierQuote.quote.basePrice)}
+                                        {formatBRL(supplierQuote.quote.basePrice)}
                                       </Typography>
                                     </Grid>
                                     <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                                       <Typography variant='caption' color='text.secondary'>
-                                        Economia Total
+                                        {t('quoteComparison.totalSavings')}
                                       </Typography>
                                       <Typography
                                         variant='body2'
                                         fontWeight='medium'
                                         color='success.main'
                                       >
-                                        {formatPrice(supplierQuote.quote.savings)}
+                                        {formatBRL(supplierQuote.quote.savings)}
                                       </Typography>
                                     </Grid>
                                     <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                                       <Typography variant='caption' color='text.secondary'>
-                                        Impostos
+                                        {t('quoteComparison.taxes')}
                                       </Typography>
                                       <Typography variant='body2' fontWeight='medium'>
-                                        {formatPrice(supplierQuote.quote.tax)}
+                                        {formatBRL(supplierQuote.quote.tax)}
                                       </Typography>
                                     </Grid>
                                     <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                                       <Typography variant='caption' color='text.secondary'>
-                                        Faixa de Desconto
+                                        {t('quoteComparison.discountTier')}
                                       </Typography>
                                       <Typography variant='body2' fontWeight='medium'>
                                         {supplierQuote.quote.appliedTier
-                                          ? `${supplierQuote.quote.appliedTier.minQuantity}${supplierQuote.quote.appliedTier.maxQuantity ? `-${supplierQuote.quote.appliedTier.maxQuantity}` : '+'} unidades`
-                                          : 'Nenhuma faixa aplicada'}
+                                          ? tierLabel(supplierQuote.quote.appliedTier)
+                                          : t('quoteComparison.noTier')}
                                       </Typography>
                                     </Grid>
                                   </Grid>
-                                  <Divider sx={{ my: 2 }} />
-                                  <Box sx={{ display: 'flex', gap: 1 }}>
+                                  {canRequestQuote && (
                                     <Button
                                       variant='contained'
-                                      startIcon={<ShoppingCart />}
+                                      startIcon={<RequestQuote />}
                                       size='small'
+                                      onClick={() =>
+                                        handleRequestQuote(supplierQuote.quote!.productId)
+                                      }
+                                      sx={{ mt: 2 }}
                                     >
                                       {t('quoteComparison.requestQuote')}
                                     </Button>
-                                    <Button
-                                      variant='outlined'
-                                      startIcon={<Business />}
-                                      size='small'
-                                    >
-                                      Ver Fornecedor
-                                    </Button>
-                                  </Box>
+                                  )}
                                 </Box>
                               )}
                             </Collapse>

@@ -9,7 +9,6 @@ import {
   Button,
   Chip,
   Grid,
-  Avatar,
   Divider,
   CircularProgress,
   Alert,
@@ -24,13 +23,17 @@ import {
   ShoppingCart,
 } from '@mui/icons-material';
 import { ordersService } from '../services/ordersService';
+import { useDateFormat } from '../hooks/useDateFormat';
+import { getStatusColor, translateStatus } from '../utils/quotationStatus';
 import { useAuth } from '../contexts/AuthContext';
 import { useQuotations } from '../hooks';
 import toast from 'react-hot-toast';
 import { useT } from '../contexts/LanguageContext';
+import { ProductThumbnail } from '../components/ProductThumbnail';
 
 const MyQuotationsPage: React.FC = () => {
   const t = useT();
+  const formatDate = useDateFormat();
   const [creatingOrder, setCreatingOrder] = useState<number | null>(null);
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -39,38 +42,6 @@ const MyQuotationsPage: React.FC = () => {
   useEffect(() => {
     if (quotationsError) toast.error(quotationsError);
   }, [quotationsError]);
-
-  const getStatusColor = (
-    status: string
-  ): 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning' => {
-    switch (status) {
-      case 'pending':
-        return 'warning';
-      case 'processed':
-        return 'info';
-      case 'completed':
-        return 'success';
-      case 'rejected':
-        return 'error';
-      default:
-        return 'default';
-    }
-  };
-
-  const getStatusLabel = (status: string) => {
-    switch (status) {
-      case 'pending':
-        return 'Pendente';
-      case 'processed':
-        return 'Processada';
-      case 'completed':
-        return t('supplierQuotations.status.completed');
-      case 'rejected':
-        return 'Rejeitada';
-      default:
-        return status;
-    }
-  };
 
   const getStatusIcon = (status: string) => {
     switch (status) {
@@ -87,23 +58,15 @@ const MyQuotationsPage: React.FC = () => {
     }
   };
 
-  const formatDate = (date: Date | undefined) => {
-    if (!date) return 'N/A';
-    return new Date(date).toLocaleDateString('pt-BR', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-    });
-  };
-
   const handleCreateOrder = async (quotationId: number) => {
     setCreatingOrder(quotationId);
     try {
       await ordersService.createOrderFromQuotation({ quotationId });
-      toast.success('Order created successfully!');
+      toast.success(t('quotationDetail.createOrderSuccess'));
       navigate('/my-orders');
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Failed to create order';
+      const errorMessage =
+        error instanceof Error ? error.message : t('quotationDetail.createOrderError');
       toast.error(errorMessage);
     } finally {
       setCreatingOrder(null);
@@ -139,14 +102,14 @@ const MyQuotationsPage: React.FC = () => {
     return (
       <Container maxWidth='md'>
         <Box sx={{ textAlign: 'center', py: 8 }}>
-          <Typography variant='h4' gutterBottom>
+          <Typography variant='h4' component='h1' gutterBottom>
             {t('myQuotations.emptyTitle')}
           </Typography>
           <Typography variant='body1' color='text.secondary' sx={{ mb: 4 }}>
             {t('myQuotations.emptySubtitle')}
           </Typography>
           <Button variant='contained' component={Link} to='/' startIcon={<ArrowBack />}>
-            Navegar Produtos
+            {t('common.browseProducts')}
           </Button>
         </Box>
       </Container>
@@ -156,11 +119,13 @@ const MyQuotationsPage: React.FC = () => {
   return (
     <Container maxWidth='lg'>
       <Box sx={{ mb: 4 }}>
-        <Typography variant='h4' gutterBottom>
+        <Typography variant='h4' component='h1' gutterBottom>
           {t('myQuotations.title')}
         </Typography>
         <Typography variant='body1' color='text.secondary'>
-          {t('myQuotations.countFound', { count: quotations.length })}
+          {quotations.length === 1
+            ? t('myQuotations.countFoundOne')
+            : t('myQuotations.countFound', { count: quotations.length })}
         </Typography>
       </Box>
 
@@ -182,12 +147,16 @@ const MyQuotationsPage: React.FC = () => {
                       {t('myQuotations.quotationLabel', { id: quotation.id })}
                     </Typography>
                     <Typography variant='body2' color='text.secondary'>
-                      Solicitada em: {formatDate(quotation.createdAt)}
+                      {t('myQuotations.requestedOn', {
+                        date: quotation.createdAt
+                          ? formatDate.date(quotation.createdAt)
+                          : t('common.notAvailable'),
+                      })}
                     </Typography>
                   </Box>
                   <Chip
                     icon={getStatusIcon(quotation.status)}
-                    label={getStatusLabel(quotation.status)}
+                    label={translateStatus(t, quotation.status)}
                     color={getStatusColor(quotation.status)}
                   />
                 </Box>
@@ -201,24 +170,13 @@ const MyQuotationsPage: React.FC = () => {
                   {quotation.items.slice(0, 3).map((item, index) => (
                     <Grid size={{ xs: 12, sm: 4 }} key={index}>
                       <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                        <Avatar
-                          src={item.product.imageUrl}
-                          alt={item.product.name}
-                          variant='rounded'
-                          sx={{ width: 40, height: 40, mr: 1 }}
-                          imgProps={{
-                            onError: (e: React.SyntheticEvent<HTMLImageElement>) => {
-                              e.currentTarget.src =
-                                'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHZpZXdCb3g9IjAgMCA0MCA0MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjQwIiBmaWxsPSIjRjVGNUY1Ii8+CjxwYXRoIGQ9Ik0yMCAxMkwyOCAyMEgyNFYyOEgxNlYyMEgxMkwyMCAxMloiIGZpbGw9IiM5MDkwOTAiLz4KPHN2Zz4K';
-                            },
-                          }}
-                        />
+                        <ProductThumbnail product={item.product} size={40} sx={{ mr: 1 }} />
                         <Box>
                           <Typography variant='body2' fontWeight='medium'>
                             {item.product.name}
                           </Typography>
                           <Typography variant='caption' color='text.secondary'>
-                            Qtd: {item.quantity}
+                            {t('common.quantityShort', { count: item.quantity })}
                           </Typography>
                         </Box>
                       </Box>
@@ -227,9 +185,9 @@ const MyQuotationsPage: React.FC = () => {
                   {quotation.items.length > 3 && (
                     <Grid size={{ xs: 12, sm: 4 }}>
                       <Typography variant='body2' color='text.secondary'>
-                        +{quotation.items.length - 3} item
-                        {quotation.items.length - 3 !== 1 ? 's' : ''} adicionai
-                        {quotation.items.length - 3 !== 1 ? 's' : ''}
+                        {quotation.items.length === 4
+                          ? t('myQuotations.moreItemsOne')
+                          : t('myQuotations.moreItems', { count: quotation.items.length - 3 })}
                       </Typography>
                     </Grid>
                   )}
@@ -253,7 +211,7 @@ const MyQuotationsPage: React.FC = () => {
                     component={Link}
                     to={`/quotations/${quotation.id}`}
                   >
-                    Ver Detalhes
+                    {t('myQuotations.viewDetails')}
                   </Button>
                   {quotation.status === 'processed' && (
                     <Button
@@ -283,7 +241,7 @@ const MyQuotationsPage: React.FC = () => {
 
       <Box sx={{ mt: 4, textAlign: 'center' }}>
         <Button variant='outlined' component={Link} to='/' startIcon={<ArrowBack />}>
-          Continuar Navegando
+          {t('myQuotations.continueBrowsing')}
         </Button>
       </Box>
     </Container>

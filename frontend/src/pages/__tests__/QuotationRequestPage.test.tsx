@@ -210,7 +210,7 @@ describe('QuotationRequestPage', () => {
       renderQuotationRequestPage();
 
       expect(screen.getByText('Resumo da Solicitação')).toBeInTheDocument();
-      expect(screen.getByText('Total de itens:')).toBeInTheDocument();
+      expect(screen.getByText('Total de itens')).toBeInTheDocument();
     });
   });
 
@@ -247,20 +247,23 @@ describe('QuotationRequestPage', () => {
       const firstQuantityInput = quantityInputs[0];
 
       fireEvent.change(firstQuantityInput, { target: { value: '15' } });
+      expect(mockQuotationContext.updateQuantity).not.toHaveBeenCalled();
+      fireEvent.blur(firstQuantityInput);
 
       expect(mockQuotationContext.updateQuantity).toHaveBeenCalledWith(1, 15);
     });
 
-    it('should handle invalid quantity input gracefully', async () => {
+    it('should keep the item when the quantity is cleared or invalid', async () => {
       renderQuotationRequestPage();
 
       const quantityInputs = screen.getAllByRole('textbox');
       const firstQuantityInput = quantityInputs[0];
 
       fireEvent.change(firstQuantityInput, { target: { value: 'abc' } });
+      fireEvent.blur(firstQuantityInput);
 
-      // Should remove item when input is invalid (quantity becomes 0)
-      expect(mockQuotationContext.removeItem).toHaveBeenCalledWith(1);
+      expect(mockQuotationContext.removeItem).not.toHaveBeenCalled();
+      expect(mockQuotationContext.updateQuantity).not.toHaveBeenCalled();
     });
 
     it('should remove item when clicking delete button', async () => {
@@ -351,6 +354,17 @@ describe('QuotationRequestPage', () => {
         screen.getByText('Faça login para enviar a solicitação de cotação')
       ).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /solicitar cotação/i })).toBeDisabled();
+    });
+
+    it('does not ask the pricing API for prices before sign-in', () => {
+      mockAuthContext.isAuthenticated = false;
+      mockAuthContext.user = null;
+
+      renderQuotationRequestPage();
+
+      expect(quotationsService.calculateQuote).not.toHaveBeenCalled();
+      expect(screen.queryByText(/Calculando preços/)).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/login');
     });
 
     it('should show role warning for non-customer users', () => {
@@ -564,19 +578,6 @@ describe('QuotationRequestPage', () => {
       mockQuotationContext.totalItems = 35;
     });
 
-    it('should handle image load errors with fallback', () => {
-      renderQuotationRequestPage();
-
-      const productImages = screen.getAllByRole('img');
-      const firstImage = productImages[0];
-
-      // Simulate image error
-      fireEvent.error(firstImage);
-
-      // Check that the fallback image is set
-      expect(firstImage).toHaveAttribute('src', expect.stringContaining('data:image/svg+xml'));
-    });
-
     it('should display product images correctly', () => {
       renderQuotationRequestPage();
 
@@ -711,7 +712,7 @@ describe('QuotationRequestPage', () => {
       renderQuotationRequestPage();
 
       await waitFor(() => {
-        expect(screen.getByText(/10\.0% OFF/)).toBeInTheDocument();
+        expect(screen.getByText('10% de desconto')).toBeInTheDocument();
       });
     });
   });

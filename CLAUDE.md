@@ -234,7 +234,7 @@ After completing any refactoring task:
 - Rating PUT/DELETE lacked role restriction — added `requireRole` middleware (2026-04-03)
 - Backend lint errors (`fail` in ratingsService, `_req` prefix, stale eslint-disable) — fixed (2026-04-04)
 - DRY violation: `authController.ts` `buildTokenPayload` extracted — fixed (2026-04-04)
-- Bundle size: `manualChunks` added to Vite config — fixed (2026-04-04)
+- Bundle size: `manualChunks` was added on 2026-04-04 and removed on 2026-12-29: grouping MUI and recharts by hand made every first visit download all of MUI. Rollup's own splitting is smaller; do not reintroduce it without measuring.
 - Vulnerabilities: root `overrides` added (2026-04-04). The `sqlite3` v6 upgrade from the same day was reverted to 5.1.7 on 2026-04-07 (`3f888a4`) because the v6 prebuilt binaries need glibc 2.38. sqlite3 is a dev-only test dependency, and the node-gyp/tar chain it installs still shows in `npm audit`.
 - Docker security: `USER node` in backend Dockerfile; DB/Redis ports bound to `127.0.0.1` — fixed (2026-04-04)
 - ~~Test credentials visible in LoginPage UI — wrapped in `import.meta.env.DEV` (2026-04-04)~~ —
@@ -248,6 +248,7 @@ After completing any refactoring task:
 
 ### Open
 1. **Architecture (intentional)**: Services use direct Sequelize model access — this is the accepted pattern (KISS/YAGNI). `quotation.service.ts` uses repositories as an example, not a mandate. The unused `order.repository.ts` was deleted on 2026-04-02 (`07f40e6`).
+2. **Cart and checkout are unreachable (found 2026-12-29)**: the catalog and product pages feed the quotation request, and nothing calls `CartContext.addItem`. The header shortcuts to the always-empty cart were removed; `CartContext`, `CartPage`, `CartDrawer`, `CheckoutPage` and `viaCepService` stay until I decide whether to delete them or reconnect them.
 
 ## Hosted demo runs without a backend (2026-08-20)
 

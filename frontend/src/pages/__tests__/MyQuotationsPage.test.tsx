@@ -209,7 +209,7 @@ describe('MyQuotationsPage', () => {
 
     await waitFor(() => {
       expect(ordersService.createOrderFromQuotation).toHaveBeenCalledWith({ quotationId: 2 });
-      expect(toast.success).toHaveBeenCalledWith('Order created successfully!');
+      expect(toast.success).toHaveBeenCalledWith('Pedido criado com sucesso!');
       expect(mockNavigate).toHaveBeenCalledWith('/my-orders');
     });
   });
@@ -242,7 +242,7 @@ describe('MyQuotationsPage', () => {
     });
 
     await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith('Failed to create order');
+      expect(toast.error).toHaveBeenCalledWith('Erro ao criar pedido');
     });
   });
 
@@ -335,7 +335,7 @@ describe('MyQuotationsPage', () => {
     });
   });
 
-  it('shows N/A when quotation has no createdAt date', async () => {
+  it('says the date is unavailable when the quotation has no createdAt date', async () => {
     const quotationWithoutDate: Quotation = {
       ...mockQuotations[0],
       createdAt: undefined,
@@ -345,7 +345,7 @@ describe('MyQuotationsPage', () => {
     await renderPage();
 
     await waitFor(() => {
-      expect(screen.getByText(/Solicitada em: N\/A/)).toBeInTheDocument();
+      expect(screen.getByText('Solicitada em: Não disponível')).toBeInTheDocument();
     });
   });
 
@@ -372,7 +372,7 @@ describe('MyQuotationsPage', () => {
     });
   });
 
-  it('shows "s" plural suffix when quotation has more than 4 items (5+ extra)', async () => {
+  it('counts the items beyond the first three', async () => {
     const quotationWith5Items: Quotation = {
       ...mockQuotations[0],
       items: Array.from({ length: 5 }, (_, i) => ({
@@ -389,25 +389,7 @@ describe('MyQuotationsPage', () => {
     await renderPage();
 
     await waitFor(() => {
-      // With 5 items, diff = 5-3 = 2 (2 !== 1 is true), so both ternaries return 's'
-      expect(screen.getByText(/\+2 items adicionais/)).toBeInTheDocument();
+      expect(screen.getByText('+2 itens adicionais')).toBeInTheDocument();
     });
-  });
-
-  it('triggers image onError fallback in Avatar', async () => {
-    vi.mocked(quotationsService.getCustomerQuotations).mockResolvedValue(mockQuotations);
-
-    await renderPage();
-
-    await waitFor(() => {
-      expect(screen.getByText('Parafuso M8')).toBeInTheDocument();
-    });
-
-    const imgs = document.querySelectorAll('img');
-    if (imgs.length > 0) {
-      fireEvent.error(imgs[0]);
-      // After onError the src is replaced with base64 fallback
-      expect(imgs[0].src).toContain('data:image');
-    }
   });
 });

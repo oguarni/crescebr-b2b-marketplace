@@ -54,7 +54,7 @@ const CartPage: React.FC = () => {
     return (
       <Container maxWidth='md'>
         <Box sx={{ textAlign: 'center', py: 8 }}>
-          <Typography variant='h4' gutterBottom>
+          <Typography variant='h4' component='h1' gutterBottom>
             {t('cart.empty')}
           </Typography>
           <Typography variant='body1' color='text.secondary' sx={{ mb: 4 }}>
@@ -71,7 +71,7 @@ const CartPage: React.FC = () => {
   return (
     <Container maxWidth='lg'>
       <Box sx={{ mb: 4 }}>
-        <Typography variant='h4' gutterBottom>
+        <Typography variant='h4' component='h1' gutterBottom>
           Carrinho de Compras
         </Typography>
         <Typography variant='body1' color='text.secondary'>

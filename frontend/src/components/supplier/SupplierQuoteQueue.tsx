@@ -106,7 +106,7 @@ export const SupplierQuoteQueue: React.FC<SupplierQuoteQueueProps> = ({
                           variant='caption'
                           sx={{ fontFamily: 'monospace', color: 'text.secondary' }}
                         >
-                          #QT-{quote.id}
+                          #{quote.id}
                         </Typography>
                         <Chip
                           label={

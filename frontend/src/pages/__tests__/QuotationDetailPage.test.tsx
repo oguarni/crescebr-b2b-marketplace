@@ -178,6 +178,36 @@ describe('QuotationDetailPage', () => {
   });
 
   describe('error state', () => {
+    it('claims a verified company only when its account is approved', () => {
+      const withStatus = (status?: string) => ({
+        quotation: { ...mockQuotation, user: { ...mockQuotation.user, status } },
+        loading: false,
+        error: null,
+      });
+      mockUseQuotation.mockReturnValue(withStatus('approved'));
+      const { unmount } = renderPage();
+      expect(screen.getByText('Verificada')).toBeInTheDocument();
+      unmount();
+
+      mockUseQuotation.mockReturnValue(withStatus());
+      renderPage();
+      expect(screen.queryByText('Verificada')).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['processed', 1],
+      ['completed', 3],
+      ['rejected', 0],
+    ])('marks the steps already done of a %s quotation', (status, done) => {
+      mockUseQuotation.mockReturnValue({
+        quotation: { ...mockQuotation, status },
+        loading: false,
+        error: null,
+      });
+      renderPage();
+      expect(screen.queryAllByTestId('CheckCircleIcon')).toHaveLength(done);
+    });
+
     it('shows error alert when error occurs', () => {
       mockUseQuotation.mockReturnValue({
         quotation: null,
@@ -187,15 +217,17 @@ describe('QuotationDetailPage', () => {
 
       renderPage();
 
-      expect(screen.getByText('Quotation not found')).toBeInTheDocument();
+      // The API answers in English; the page speaks the interface language.
+      expect(screen.getByText(/Não foi possível abrir esta cotação/)).toBeInTheDocument();
+      expect(screen.queryByText('Quotation not found')).not.toBeInTheDocument();
     });
 
-    it('shows default message when quotation is null without error', () => {
+    it('shows the not-available message when quotation is null without error', () => {
       mockUseQuotation.mockReturnValue({ quotation: null, loading: false, error: null });
 
       renderPage();
 
-      expect(screen.getByText(/Cotação não encontrada/i)).toBeInTheDocument();
+      expect(screen.getByText(/Não foi possível abrir esta cotação/)).toBeInTheDocument();
     });
 
     it('shows back button on error state', () => {

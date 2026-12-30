@@ -21,7 +21,17 @@ const QUOTATION_INCLUDES = {
     {
       model: User,
       as: 'user',
-      attributes: ['id', 'email', 'cpf', 'address', 'role', 'companyName', 'corporateName', 'cnpj'],
+      attributes: [
+        'id',
+        'email',
+        'cpf',
+        'address',
+        'role',
+        'status',
+        'companyName',
+        'corporateName',
+        'cnpj',
+      ],
     },
   ],
 };

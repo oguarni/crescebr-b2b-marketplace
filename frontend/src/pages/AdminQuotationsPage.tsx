@@ -6,7 +6,6 @@ import {
   Box,
   Button,
   Chip,
-  Avatar,
   CircularProgress,
   Alert,
   Dialog,
@@ -39,16 +38,12 @@ import {
 } from '@mui/icons-material';
 import { Quotation } from '@shared/types';
 import { quotationsService } from '../services/quotationsService';
+import { useDateFormat } from '../hooks/useDateFormat';
+import { getStatusColor, QUOTATION_STATUSES, translateStatus } from '../utils/quotationStatus';
 import { useAuth } from '../contexts/AuthContext';
 import toast from 'react-hot-toast';
 import { useT } from '../contexts/LanguageContext';
-
-const QUOTATION_STATUSES = ['pending', 'processed', 'completed', 'rejected'] as const;
-
-type QuotationStatus = (typeof QUOTATION_STATUSES)[number];
-
-const isQuotationStatus = (status: string): status is QuotationStatus =>
-  (QUOTATION_STATUSES as readonly string[]).includes(status);
+import { ProductThumbnail } from '../components/ProductThumbnail';
 
 const AdminQuotationsPage: React.FC = () => {
   const [quotations, setQuotations] = useState<Quotation[]>([]);
@@ -60,6 +55,7 @@ const AdminQuotationsPage: React.FC = () => {
   const [updating, setUpdating] = useState(false);
   const { user } = useAuth();
   const t = useT();
+  const formatDate = useDateFormat();
 
   useEffect(() => {
     const fetchQuotations = async () => {
@@ -82,26 +78,6 @@ const AdminQuotationsPage: React.FC = () => {
     }
   }, [user, t]);
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'pending':
-        return 'warning';
-      case 'processed':
-        return 'info';
-      case 'completed':
-        return 'success';
-      case 'rejected':
-        return 'error';
-      default:
-        return 'default';
-    }
-  };
-
-  // Status labels are shared with the supplier-facing screen; resolving through
-  // t() avoids a second copy that can drift out of sync.
-  const getStatusLabel = (status: string) =>
-    isQuotationStatus(status) ? t(`supplierQuotations.status.${status}`) : status;
-
   const getStatusIcon = (status: string) => {
     switch (status) {
       case 'pending':
@@ -115,17 +91,6 @@ const AdminQuotationsPage: React.FC = () => {
       default:
         return undefined;
     }
-  };
-
-  const formatDate = (date: Date | undefined) => {
-    if (!date) return 'N/A';
-    return new Date(date).toLocaleDateString('pt-BR', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
   };
 
   const handleEditQuotation = (quotation: Quotation) => {
@@ -236,11 +201,13 @@ const AdminQuotationsPage: React.FC = () => {
   return (
     <Container maxWidth='xl'>
       <Box sx={{ mb: 4 }}>
-        <Typography variant='h4' gutterBottom>
+        <Typography variant='h4' component='h1' gutterBottom>
           {t('adminQuotations.title')}
         </Typography>
         <Typography variant='body1' color='text.secondary'>
-          {t('adminQuotations.countFound', { count: quotations.length })}
+          {quotations.length === 1
+            ? t('adminQuotations.countFoundOne')
+            : t('adminQuotations.countFound', { count: quotations.length })}
         </Typography>
       </Box>
 
@@ -283,29 +250,19 @@ const AdminQuotationsPage: React.FC = () => {
                   <TableCell>
                     <Chip
                       icon={getStatusIcon(quotation.status)}
-                      label={getStatusLabel(quotation.status)}
-                      color={
-                        getStatusColor(quotation.status) as
-                          | 'default'
-                          | 'primary'
-                          | 'secondary'
-                          | 'error'
-                          | 'info'
-                          | 'success'
-                          | 'warning'
-                      }
+                      label={translateStatus(t, quotation.status)}
+                      color={getStatusColor(quotation.status)}
                       size='small'
                     />
                   </TableCell>
                   <TableCell>
                     <Box sx={{ display: 'flex', alignItems: 'center' }}>
                       {quotation.items.slice(0, 2).map((item, index) => (
-                        <Avatar
+                        <ProductThumbnail
                           key={index}
-                          src={item.product.imageUrl}
-                          alt={item.product.name}
-                          variant='rounded'
-                          sx={{ width: 30, height: 30, mr: 0.5 }}
+                          product={item.product}
+                          size={30}
+                          sx={{ mr: 0.5 }}
                         />
                       ))}
                       {quotation.items.length > 2 && (
@@ -316,7 +273,11 @@ const AdminQuotationsPage: React.FC = () => {
                     </Box>
                   </TableCell>
                   <TableCell>
-                    <Typography variant='body2'>{formatDate(quotation.createdAt)}</Typography>
+                    <Typography variant='body2'>
+                      {quotation.createdAt
+                        ? formatDate.dateTime(quotation.createdAt)
+                        : t('common.notAvailable')}
+                    </Typography>
                   </TableCell>
                   <TableCell align='center'>
                     <Box
@@ -329,7 +290,7 @@ const AdminQuotationsPage: React.FC = () => {
                         component={Link}
                         to={`/quotations/${quotation.id}`}
                       >
-                        Ver
+                        {t('adminQuotations.view')}
                       </Button>
 
                       {quotation.status === 'pending' && (
@@ -341,7 +302,7 @@ const AdminQuotationsPage: React.FC = () => {
                             startIcon={<Check />}
                             onClick={() => handleAcceptQuotation(quotation)}
                           >
-                            Aceitar
+                            {t('adminQuotations.accept')}
                           </Button>
                           <Button
                             size='small'
@@ -350,7 +311,7 @@ const AdminQuotationsPage: React.FC = () => {
                             startIcon={<Close />}
                             onClick={() => handleRejectQuotation(quotation)}
                           >
-                            Recusar
+                            {t('adminQuotations.reject')}
                           </Button>
                         </>
                       )}
@@ -361,7 +322,7 @@ const AdminQuotationsPage: React.FC = () => {
                         startIcon={<Edit />}
                         onClick={() => handleEditQuotation(quotation)}
                       >
-                        Editar
+                        {t('common.edit')}
                       </Button>
                     </Box>
                   </TableCell>
@@ -374,7 +335,7 @@ const AdminQuotationsPage: React.FC = () => {
 
       <Box sx={{ mt: 4, textAlign: 'center' }}>
         <Button variant='outlined' component={Link} to='/' startIcon={<ArrowBack />}>
-          Voltar ao Dashboard
+          {t('adminQuotations.backToDashboard')}
         </Button>
       </Box>
 
@@ -386,16 +347,18 @@ const AdminQuotationsPage: React.FC = () => {
         <DialogContent>
           <Box sx={{ pt: 2 }}>
             <FormControl fullWidth sx={{ mb: 3 }}>
-              <InputLabel>Status</InputLabel>
+              <InputLabel id='quotation-status-label'>Status</InputLabel>
               <Select
+                labelId='quotation-status-label'
                 value={updateStatus}
                 label='Status'
                 onChange={e => setUpdateStatus(e.target.value)}
               >
-                <MenuItem value='pending'>{t('supplierQuotations.status.pending')}</MenuItem>
-                <MenuItem value='processed'>{t('supplierQuotations.status.processed')}</MenuItem>
-                <MenuItem value='completed'>{t('supplierQuotations.status.completed')}</MenuItem>
-                <MenuItem value='rejected'>{t('supplierQuotations.status.rejected')}</MenuItem>
+                {QUOTATION_STATUSES.map(status => (
+                  <MenuItem key={status} value={status}>
+                    {translateStatus(t, status)}
+                  </MenuItem>
+                ))}
               </Select>
             </FormControl>
             <TextField
@@ -410,9 +373,9 @@ const AdminQuotationsPage: React.FC = () => {
           </Box>
         </DialogContent>
         <DialogActions>
-          <Button onClick={handleCloseDialog}>Cancelar</Button>
+          <Button onClick={handleCloseDialog}>{t('common.cancel')}</Button>
           <Button onClick={handleUpdateQuotation} variant='contained' disabled={updating}>
-            {updating ? <CircularProgress size={20} /> : 'Atualizar'}
+            {updating ? <CircularProgress size={20} /> : t('common.update')}
           </Button>
         </DialogActions>
       </Dialog>

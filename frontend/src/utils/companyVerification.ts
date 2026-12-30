@@ -103,13 +103,3 @@ export const matchesCompanySearch = (company: Company, searchTerm: string): bool
   const digits = normalized.replace(/\D/g, '');
   return digits.length > 0 && company.cnpj.replace(/\D/g, '').includes(digits);
 };
-
-/** Queue timestamps are shown in pt-BR regardless of UI language, matching the CNPJ/CEP formats beside them. */
-export const formatVerificationDate = (dateString: string): string =>
-  new Date(dateString).toLocaleDateString('pt-BR', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });

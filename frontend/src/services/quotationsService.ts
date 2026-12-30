@@ -41,7 +41,7 @@ export interface SupplierQuote {
     tax: number;
     total: number;
     savings: number;
-    appliedTier: Record<string, unknown> | null;
+    appliedTier: { minQuantity: number; maxQuantity: number | null; discount: number } | null;
   } | null;
   error?: string;
 }

@@ -13,7 +13,6 @@ import {
   Divider,
 } from '@mui/material';
 import {
-  ShoppingCart,
   AccountCircle,
   AdminPanelSettings,
   RequestQuote,
@@ -25,7 +24,6 @@ import {
   Settings,
 } from '@mui/icons-material';
 import { useAuth } from '../contexts/AuthContext';
-import { useCart } from '../contexts/CartContext';
 import { useQuotationRequest } from '../contexts/QuotationContext';
 import { useT } from '../contexts/LanguageContext';
 import LanguageSwitcher from './LanguageSwitcher';
@@ -36,7 +34,6 @@ import toast from 'react-hot-toast';
 const Navbar: React.FC = () => {
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const { isAuthenticated, user, logout } = useAuth();
-  const { totalItems, toggleCart } = useCart();
   // The quote badge counts distinct line items (one per product), not total
   // units. Quantities step in whole multiples of each product's MOQ, so a unit
   // total (10, 20, 30…) would misrepresent how many products are in the request.
@@ -137,14 +134,6 @@ const Navbar: React.FC = () => {
               </Badge>
             </IconButton>
           </CustomerOnly>
-
-          <AdminOnly>
-            <IconButton color='inherit' onClick={toggleCart} aria-label={t('nav.cartAria')}>
-              <Badge badgeContent={totalItems} color='secondary'>
-                <ShoppingCart />
-              </Badge>
-            </IconButton>
-          </AdminOnly>
 
           {!isAuthenticated && (
             <IconButton

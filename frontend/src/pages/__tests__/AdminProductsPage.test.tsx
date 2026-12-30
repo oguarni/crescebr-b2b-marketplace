@@ -540,7 +540,7 @@ describe('AdminProductsPage', () => {
 
       // Check if preview image appears
       await waitFor(() => {
-        const previewImage = screen.getByAltText('Preview');
+        const previewImage = screen.getByAltText('Prévia da imagem');
         expect(previewImage).toBeInTheDocument();
         expect(previewImage).toHaveAttribute('src', 'https://example.com/test.jpg');
       });
@@ -618,10 +618,10 @@ describe('AdminProductsPage', () => {
 
       await waitFor(() => {
         expect(screen.getByRole('dialog')).toBeInTheDocument();
-        expect(screen.getByAltText('Preview')).toBeInTheDocument();
+        expect(screen.getByAltText('Prévia da imagem')).toBeInTheDocument();
       });
 
-      const previewImg = screen.getByAltText('Preview');
+      const previewImg = screen.getByAltText('Prévia da imagem');
       fireEvent.error(previewImg);
       // onError handler hides the image
       expect(previewImg.style.display).toBe('none');
@@ -653,6 +653,10 @@ describe('AdminProductsPage', () => {
       await waitFor(() => {
         expect(screen.getByLabelText(/nome da nova categoria/i)).toBeInTheDocument();
       });
+
+      // The field used to disappear after the first letter.
+      await user.type(screen.getByLabelText(/nome da nova categoria/i), 'Tubos');
+      expect(screen.getByLabelText(/nome da nova categoria/i)).toHaveValue('Tubos');
     });
   });
 });

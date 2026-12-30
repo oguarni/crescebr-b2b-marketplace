@@ -25,6 +25,19 @@ vi.mock('react-hot-toast', () => ({
   default: { success: vi.fn(), error: vi.fn(), __esModule: true },
 }));
 
+const mockAddItem = vi.fn();
+const mockNavigate = vi.fn();
+const mockUser = { role: 'customer' };
+
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: mockUser }) }));
+vi.mock('../../contexts/QuotationContext', () => ({
+  useQuotationRequest: () => ({ addItem: mockAddItem }),
+}));
+vi.mock('react-router-dom', async importOriginal => ({
+  ...(await importOriginal<typeof import('react-router-dom')>()),
+  useNavigate: () => mockNavigate,
+}));
+
 const mockProducts: Product[] = [
   {
     id: 1,
@@ -84,7 +97,7 @@ const mockQuotes: CompareSupplierQuotesResponse = {
         tax: 25.5,
         total: 280.5,
         savings: 25.0,
-        appliedTier: { minQuantity: 50, maxQuantity: 200 },
+        appliedTier: { minQuantity: 50, maxQuantity: 200, discount: 0.1 },
       },
       error: undefined,
     },
@@ -128,6 +141,7 @@ const renderPage = async () => {
 describe('QuoteComparisonPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUser.role = 'customer';
   });
 
   it('loads and displays products on mount', async () => {
@@ -383,6 +397,39 @@ describe('QuoteComparisonPage', () => {
     await waitFor(() => {
       expect(screen.getAllByTestId('ExpandMoreIcon').length).toBeGreaterThan(0);
     });
+  });
+
+  const expandFirstQuote = async () => {
+    vi.mocked(productsService.getAllProducts).mockResolvedValue({
+      products: mockProducts,
+      pagination: { total: 2, page: 1, limit: 100, totalPages: 1 },
+    });
+    vi.mocked(quotationsService.compareSupplierQuotes).mockResolvedValue(mockQuotes);
+    await renderPage();
+
+    fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Produto' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Parafuso M8' }));
+    fireEvent.change(screen.getByLabelText('Quantidade'), { target: { value: '120' } });
+    fireEvent.click(screen.getByText('Comparar'));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Ver detalhes da cotação de Fornecedor A' })
+    );
+    await screen.findByText('Faixa de Desconto');
+  };
+
+  it('adds the compared product and amount to the quotation request', async () => {
+    await expandFirstQuote();
+    fireEvent.click(screen.getByRole('button', { name: 'Solicitar Cotação' }));
+
+    // 120 units of a product sold in steps of 50 are three steps.
+    expect(mockAddItem).toHaveBeenCalledWith(mockProducts[0], 3);
+    expect(mockNavigate).toHaveBeenCalledWith('/quotation-request');
+  });
+
+  it('offers no request action to an administrator', async () => {
+    mockUser.role = 'admin';
+    await expandFirstQuote();
+    expect(screen.queryByRole('button', { name: 'Solicitar Cotação' })).not.toBeInTheDocument();
   });
 
   it('shows loading spinner while products are loading', async () => {
